@@ -32,7 +32,7 @@ export function History({ logs }: { logs: ListenLog[] }) {
     <section className="listen-history">
       <h3 className="section-title">これまで</h3>
       <p className="small">
-        聞いた文 {last.size}文（のべ {logs.length}回）・卒業 {last.size - weak}文・聞き取り苦手 {weak}文
+        聞いた文 {last.size}文（のべ {logs.length}回）・卒業 {last.size - weak}文・苦手 {weak}文
       </p>
 
       <h3 className="section-title">どこまで届いたか</h3>

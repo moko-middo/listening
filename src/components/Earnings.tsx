@@ -53,7 +53,7 @@ export function Earnings({ days, onBack }: { days: DayEarning[]; onBack: () => v
           <li>1文聞いて記録するごと：+{EARN.sentence}円</li>
           <li>🎬 映像まで届いた文：さらに +{EARN.image}円</li>
           <li>1日 {GOAL}文聞く：+{EARN.goal}円</li>
-          <li>聞き取り苦手の文を卒業（聞き返さずに 🎬 映像まで）：さらに +{EARN.graduate}円</li>
+          <li>苦手ドリルの文を卒業（聞き返さずに 🎬 映像まで）：さらに +{EARN.graduate}円</li>
         </ul>
       </details>
     </section>

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { DRILLS } from '../lib/drills'
 import { useLocalStorage } from '../hooks/useLocalStorage'
 import {
@@ -16,11 +16,18 @@ import {
   type Reason,
   type WordMemo,
 } from '../lib/listening'
-import { explain, followUp } from '../lib/gemini'
+import { explain } from '../lib/gemini'
 import { speak, stopSpeaking } from '../lib/speech'
 import { scheduleSync, WORDS } from '../lib/sync'
 
-const WEAK = '👂 聞き取り苦手'
+/** 苦手ドリル（あとでどうなおすかの 3 つに分ける） */
+const WEAKS: { id: Reason; label: string; note: string }[] = [
+  { id: 'memorize', label: '📕 覚える苦手', note: '単語アプリで覚えた単語が、耳で分かるようになったか確かめます。' },
+  { id: 'habit', label: '🔁 慣れる苦手', note: '聞き直すたびに少しずつ速くなります（1.3× まで）。' },
+  { id: 'learn', label: '🇬🇧 知る苦手', note: '文字を見ると、引っかかった語の背景を Gemini が説明します。読んでからもう一度聞きましょう。' },
+]
+/** 苦手の文が 3 つのどれに入るか（理由を選ばなかった文は 🔁 慣れる） */
+const weakGroupOf = (l: ListenLog): Reason => groupsOf(l)[0] ?? 'habit'
 const RATES = [1, 1.1, 1.2, 1.3]
 const FILTER_KEY = 'listening.filter' // 前回聞いていたドリル
 
@@ -55,15 +62,18 @@ export function Listen({ logs, setLogs }: { logs: ListenLog[]; setLogs: (f: (pre
   const [filter, setFilter] = useState(() => {
     const last = latest(logs)
     const left = (label: string) => DRILLS.find((d) => d.label === label)?.problems.some((p) => !last.has(p.id)) ?? false
-    const hasWeak = [...last.values()].some((l) => !graduated(l))
+    const weakIn = (label: string) => {
+      const g = WEAKS.find((w) => w.label === label)?.id
+      return !!g && [...last.values()].some((l) => !graduated(l) && weakGroupOf(l) === g)
+    }
     let saved = ''
     try {
       saved = localStorage.getItem(FILTER_KEY) ?? ''
     } catch {
       // 読めなければ前回なし
     }
-    if (saved === WEAK ? hasWeak : left(saved)) return saved
-    return DRILLS.find((d) => left(d.label))?.label ?? (hasWeak ? WEAK : (DRILLS[0]?.label ?? WEAK))
+    if (left(saved) || weakIn(saved)) return saved
+    return DRILLS.find((d) => left(d.label))?.label ?? WEAKS.find((w) => weakIn(w.label))?.label ?? DRILLS[0]?.label ?? WEAKS[1].label
   })
   // この回にもう出した文（聞き取り苦手は、判定が ok になるまで残るので、ひと回りずつ出す）
   const [seen, setSeen] = useState<Set<string>>(new Set())
@@ -77,17 +87,19 @@ export function Listen({ logs, setLogs }: { logs: ListenLog[]; setLogs: (f: (pre
   const [count, setCount] = useState(0) // 何文目か（同じ文がもう一度出たときも読み上げ直すため）
   // 🇬🇧 知る の説明
   const [explainText, setExplainText] = useState('')
-  const [question, setQuestion] = useState('') // 知りたいこと（説明の前）・続けて聞くこと（説明のあと）
   const [explainState, setExplainState] = useState<'idle' | 'busy' | string>('idle')
   const [waited, setWaited] = useState(0)
 
   const last = useMemo(() => latest(logs), [logs])
   const weak = [...last.values()].filter((l) => !graduated(l))
+  const weakBy = (g: Reason) => weak.filter((l) => weakGroupOf(l) === g)
+  const weakGroup = WEAKS.find((w) => w.label === filter)?.id
+  const isWeak = !!weakGroup
   const remaining = (label: string) => DRILLS.find((d) => d.label === label)?.problems.filter((p) => !last.has(p.id)).length ?? 0
 
   const queue: Item[] =
-    filter === WEAK
-      ? weak.map((l) => ({
+    weakGroup
+      ? weakBy(weakGroup).map((l) => ({
           id: l.problemId,
           text: l.text,
           ja: l.ja,
@@ -100,7 +112,7 @@ export function Listen({ logs, setLogs }: { logs: ListenLog[]; setLogs: (f: (pre
           .map((p) => ({ id: p.id, text: sentenceOf(p), ja: p.ja, tag: p.tag, note: p.note }))
   let pending = queue.filter((x) => !seen.has(x.id))
   // 聞き取り苦手をひと回りしたら、もう一周
-  if (filter === WEAK && pending.length === 0 && queue.length > 0) pending = queue
+  if (isWeak && pending.length === 0 && queue.length > 0) pending = queue
   const current = pending[0]
   const autoRate = autoRateOf(current)
   const playRate = Math.max(rate, autoRate)
@@ -119,7 +131,6 @@ export function Listen({ logs, setLogs }: { logs: ListenLog[]; setLogs: (f: (pre
     setPicks(new Set())
     setReplays(0)
     setExplainText('')
-    setQuestion('')
     setExplainState('idle')
     if (current) {
       const t = window.setTimeout(() => speak(current.text, { rate: playRate }), 300)
@@ -143,7 +154,10 @@ export function Listen({ logs, setLogs }: { logs: ListenLog[]; setLogs: (f: (pre
 
   const record = (lv: Level) => {
     if (!current) return
-    const why = lv === 'image' ? [] : REASONS.map((r) => r.id).filter((r) => reasons.has(r))
+    const picked = lv === 'image' ? [] : REASONS.map((r) => r.id).filter((r) => reasons.has(r))
+    // 苦手ドリルで理由を選ばなかったときは、前の理由のまま（同じ苦手ドリルに残る）
+    const carry = lv !== 'image' && picked.length === 0 && !!current.prev && groupsOf(current.prev).length > 0
+    const why = carry ? groupsOf(current.prev!) : picked
     const words = wordsOf(current.text)
     // 隣り合った語は 1 つの表現にまとめる（sort + it + out → sort it out）
     const chosen: string[] = []
@@ -159,8 +173,8 @@ export function Listen({ logs, setLogs }: { logs: ListenLog[]; setLogs: (f: (pre
       level: lv,
       ...(why.length ? { reasons: why } : {}),
       ...(replays ? { replays } : {}),
-      ...(chosen.length ? { words: chosen } : {}),
-      ...(why.includes('learn') && explainText ? { explain: explainText } : {}),
+      ...(chosen.length ? { words: chosen } : carry && current.prev?.words?.length ? { words: current.prev.words } : {}),
+      ...(shownExplain ? { explain: shownExplain } : {}),
       text: current.text,
       ja: current.ja,
       tag: current.tag,
@@ -189,50 +203,33 @@ export function Listen({ logs, setLogs }: { logs: ListenLog[]; setLogs: (f: (pre
     setPicks(new Set())
   }
 
-  // 🇬🇧 知る: タップした語の背景を Gemini に説明してもらう
+  // 🇬🇧 知る苦手: 文字を見たら、前に選んだ語の背景を Gemini が勝手に説明する（前に説明があればそれを出す）
+  const currentId = useRef('')
+  currentId.current = current?.id ?? ''
+  const needExplain = weakGroup === 'learn' && phase !== 'listen' && !!current && !current.prev?.explain
   const askExplain = async () => {
     if (!current) return
-    const ws = wordsOf(current.text)
-    const chosen: string[] = []
-    let prev = -2
-    for (const i of [...picks].sort((a, b) => a - b)) {
-      if (i === prev + 1) chosen[chosen.length - 1] += ` ${ws[i]}`
-      else chosen.push(ws[i])
-      prev = i
-    }
-    const q = question.trim()
-    await withWait(async () => {
-      const text = explain(current.text, current.ja, chosen, q)
-      setExplainText((q ? `Q. ${q}\n\n` : '') + (await text))
-      setQuestion('')
-    })
-  }
-
-  // 説明のあとに、続けて質問する（やりとりは全部記録に残す）
-  const askMore = async () => {
-    const q = question.trim()
-    if (!current || !q) return
-    await withWait(async () => {
-      const answer = await followUp(current.text, current.ja, explainText, q)
-      setExplainText((t) => `${t}\n\nQ. ${q}\n\n${answer}`)
-      setQuestion('')
-    })
-  }
-
-  const withWait = async (f: () => Promise<void>) => {
+    const id = current.id
     setExplainState('busy')
     setWaited(0)
     const t0 = Date.now()
     const tick = window.setInterval(() => setWaited(Math.floor((Date.now() - t0) / 1000)), 1000)
     try {
-      await f()
+      const text = await explain(current.text, current.ja, current.prev?.words ?? [])
+      if (currentId.current !== id) return
+      setExplainText(text)
       setExplainState('idle')
     } catch (e) {
-      setExplainState(`⚠️ ${(e as Error).message}`)
+      if (currentId.current === id) setExplainState(`⚠️ ${(e as Error).message}`)
     } finally {
       window.clearInterval(tick)
     }
   }
+  useEffect(() => {
+    if (needExplain && !explainText && explainState === 'idle') void askExplain()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [needExplain, current?.id, count])
+  const shownExplain = explainText || current?.prev?.explain || ''
 
   const toggle = (i: number) => {
     if (!pickMode) return
@@ -256,18 +253,24 @@ export function Listen({ logs, setLogs }: { logs: ListenLog[]; setLogs: (f: (pre
               {d.label}（残り{remaining(d.label)}）
             </option>
           ))}
-          <option value={WEAK} disabled={weak.length === 0 && filter !== WEAK}>
-            {WEAK}（{weak.length}）
-          </option>
+          {WEAKS.map((w) => (
+            <option key={w.id} value={w.label} disabled={weakBy(w.id).length === 0 && filter !== w.label}>
+              {w.label}（{weakBy(w.id).length}）
+            </option>
+          ))}
         </select>
-        {filter === WEAK && <p className="muted small review-note">映像まで届かなかった文・聞き返した文の復習中。聞き返さずに「🎬 映像」まで届けば卒業します。</p>}
+        {weakGroup && (
+          <p className="muted small review-note">
+            {WEAKS.find((w) => w.id === weakGroup)!.note}聞き返さずに「🎬 映像」まで届けば卒業します。
+          </p>
+        )}
       </div>
 
       {current ? (
         <div className="practice">
           <div className="q-meta">
             <span className="tag">{current.tag}</span>
-            <span className="muted small">{filter === WEAK ? `残り ${weak.length}文` : `残り ${pending.length}文`}</span>
+            <span className="muted small">{weakGroup ? `残り ${weakBy(weakGroup).length}文` : `残り ${pending.length}文`}</span>
           </div>
 
           <div className="listen-controls">
@@ -313,11 +316,26 @@ export function Listen({ logs, setLogs }: { logs: ListenLog[]; setLogs: (f: (pre
               </p>
               <p className="listen-ja">{current.ja}</p>
               {current.note && <p className="note">{current.note}</p>}
-              {current.prev?.explain && (
-                <details className="explain-box" open={phase === 'reveal'}>
-                  <summary>🇬🇧 前に読んだ説明</summary>
-                  <p className="explain-text">{current.prev.explain}</p>
-                </details>
+              {(needExplain || shownExplain) && (
+                <div className="explain-box">
+                  {shownExplain ? (
+                    <>
+                      <p className="explain-text">{shownExplain}</p>
+                      <button className="link-btn small" onClick={() => play()}>
+                        ▶ 読んだらもう一度聞く
+                      </button>
+                    </>
+                  ) : explainState === 'busy' || explainState === 'idle' ? (
+                    <p className="muted">🇬🇧 Gemini が説明を書いています…（{waited}秒）</p>
+                  ) : (
+                    <>
+                      <p className="small">{explainState}</p>
+                      <button className="link-btn small" onClick={() => void askExplain()}>
+                        🔄 もう一度頼む
+                      </button>
+                    </>
+                  )}
+                </div>
               )}
 
               {phase === 'reveal' ? (
@@ -371,36 +389,7 @@ export function Listen({ logs, setLogs }: { logs: ListenLog[]; setLogs: (f: (pre
                   )}
                   {pickMode === 'habit' && <p className="listen-pick-note">🔁 引っかかったところを上の英文でタップ（なくてもOK。単語メモには入りません）</p>}
                   {pickMode === 'learn' && (
-                    <>
-                      <p className="listen-pick-note">🇬🇧 イメージが浮かばなかった語を上の英文でタップ（いくつでも）。知りたいことも書けます</p>
-                      {explainText && (
-                        <div className="explain-box">
-                          <p className="explain-text">{explainText}</p>
-                          <button className="link-btn small" onClick={() => play()}>
-                            ▶ 読んだらもう一度聞く
-                          </button>
-                        </div>
-                      )}
-                      <textarea
-                        className="explain-q"
-                        rows={2}
-                        value={question}
-                        onChange={(e) => setQuestion(e.target.value)}
-                        placeholder={
-                          explainText
-                            ? 'もっと聞きたいこと（例：道に向けた防犯カメラもよくある？）'
-                            : '知りたいことがあれば（なくてもOK）\n例：WhatsApp はイギリスでどんな位置づけ？／見守りって防犯カメラとか？'
-                        }
-                      />
-                      <button
-                        className="sub-btn explain-btn"
-                        onClick={explainText ? askMore : askExplain}
-                        disabled={explainState === 'busy' || (!!explainText && !question.trim())}
-                      >
-                        {explainState === 'busy' ? `Gemini が書いています…（${waited}秒）` : explainText ? '💬 続けて聞く' : '💡 説明を読む'}
-                      </button>
-                      {explainState !== 'idle' && explainState !== 'busy' && <p className="small">{explainState}</p>}
-                    </>
+                    <p className="listen-pick-note">🇬🇧 イメージが浮かばなかった語を上の英文でタップ（いくつでも）。「🇬🇧 知る苦手」で復習するときに Gemini が説明します</p>
                   )}
                   <div className="judge">
                     <button className="primary-btn" onClick={() => record(level!)}>
@@ -425,21 +414,27 @@ export function Listen({ logs, setLogs }: { logs: ListenLog[]; setLogs: (f: (pre
       ) : (
         <div className="done">
           <p>
-            {filter === WEAK
-              ? '🎉 聞き取り苦手を全部卒業しました！'
+            {isWeak
+              ? `🎉 ${filter}を全部卒業しました！`
               : others.length > 0
                 ? `🎉 ${filter}を全部聞きました！`
                 : weak.length > 0
-                  ? `🎉 今あるドリルは全部聞きました！完璧でなかった${weak.length}文は「${WEAK}」で復習しましょう。`
+                  ? `🎉 今あるドリルは全部聞きました！完璧でなかった${weak.length}文は苦手ドリルで復習しましょう。`
                   : '🎉 今あるドリルは全部聞きました！新しいドリルが届くのを待ちましょう。'}
           </p>
-          {filter !== WEAK && others.length > 0 && (
+          {(others.length > 0 || weak.length > 0) && (
             <div className="next-drills">
-              {others.map((d) => (
+              {(isWeak ? [] : others).map((d) => (
                 <button key={d.name} className="sub-btn" onClick={() => choose(d.label)}>
                   次は {d.label}（残り{remaining(d.label)}）
                 </button>
               ))}
+              {(isWeak || others.length === 0) &&
+                WEAKS.filter((w) => w.label !== filter && weakBy(w.id).length > 0).map((w) => (
+                  <button key={w.id} className="sub-btn" onClick={() => choose(w.label)}>
+                    {w.label}（{weakBy(w.id).length}）
+                  </button>
+                ))}
             </div>
           )}
         </div>
