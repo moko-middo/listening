@@ -123,7 +123,7 @@ export function Listen({ logs, setLogs }: { logs: ListenLog[]; setLogs: (f: (pre
       tag: current.tag,
     }
     setLogs((prev) => [...prev, log])
-    const memoWords = why.includes('unknown') ? chosen : []
+    const memoWords = why.includes('unknown') || why.includes('slow') ? chosen : []
     if (memoWords.length || phrase) {
       setMemos((prev) => {
         const have = new Set(prev.map((m) => m.word.toLowerCase()))
@@ -264,6 +264,9 @@ export function Listen({ logs, setLogs }: { logs: ListenLog[]; setLogs: (f: (pre
                   {pickMode === 'unknown' && (
                     <p className="listen-pick-note">📕 知らなかった単語を上の英文でタップ（続けて選ぶと 1 つの表現になります）</p>
                   )}
+                  {pickMode === 'slow' && (
+                    <p className="listen-pick-note">🐢 意味がすぐ出てこなかった単語を上の英文でタップ（単語メモに入ります）</p>
+                  )}
                   {pickMode === 'phrase' && (
                     <p className="listen-pick-note">🧩 ピンと来なかった組み合わせを上の英文でタップ（例: cough と clear up）</p>
                   )}
@@ -324,6 +327,6 @@ export function Listen({ logs, setLogs }: { logs: ListenLog[]; setLogs: (f: (pre
 /** 選んだ語のまとまりの数（隣り合った語は 1 つの表現） */
 const groups = (picked: Set<number>) => [...picked].filter((i) => !picked.has(i - 1)).length
 
-/** 単語メモに入る数（知らない単語のまとまり ＋ 言い回し 1 つ） */
+/** 単語メモに入る数（知らない単語・すぐ出てこない単語のまとまり ＋ 言い回し 1 つ） */
 const memoCount = (reasons: Set<Reason>, picks: Set<number>) =>
-  (reasons.has('unknown') ? groups(picks) : 0) + (reasons.has('phrase') && picks.size ? 1 : 0)
+  (reasons.has('unknown') || reasons.has('slow') ? groups(picks) : 0) + (reasons.has('phrase') && picks.size ? 1 : 0)

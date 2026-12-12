@@ -25,7 +25,7 @@ export function WordMemos() {
   return (
     <section className="word-memos">
       <h3 className="section-title">📝 単語メモ（{memos.length}）</h3>
-      <p className="muted small">聞き取りで 📕 知らない単語・🧩 言い回しとして選んだものと、ここで足した単語は、毎朝のドリル作りに使います。会議やポッドキャストで出会った単語もどうぞ。</p>
+      <p className="muted small">聞き取りで 📕 知らない単語・🐢 すぐ出てこない・🧩 言い回しとして選んだものと、ここで足した単語は、毎朝のドリル作りに使います。会議やポッドキャストで出会った単語もどうぞ。</p>
       <div className="memo-form">
         <input value={word} onChange={(e) => setWord(e.target.value)} placeholder="単語・表現（例: ballpark figure）" />
         <input value={context} onChange={(e) => setContext(e.target.value)} placeholder="どこで出会ったか・メモ（なくてもOK）" />

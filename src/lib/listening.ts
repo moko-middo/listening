@@ -3,13 +3,13 @@ import type { Problem } from '../types'
 /**
  * 聞き取り。ドリルの英文を 1 文ずつ聞いて、どこまで届いたか・何で引っかかったかを自分で記録する
  * - level（どこまで届いたか）: sound 音 → gist 大意 → detail 詳細 → image 映像（＝完璧）
- * - reasons（何で引っかかったか、一番大きいもの 1 つ）: unknown 知らない単語 / phrase 言い回し（組み合わせがピンと来ない） / sound 音が取れない / thing モノのイメージがない / culture 文化のイメージがない
+ * - reasons（何で引っかかったか、一番大きいもの 1 つ）: unknown 知らない単語 / slow 知ってるけどすぐ出てこない / phrase 言い回し（組み合わせがピンと来ない） / sound 音が取れない / thing モノのイメージがない / culture 文化のイメージがない
  * - replays: 文字を見る前に「もう一度聞く」を押した回数
  * 映像まで届いて、聞き返しが 0 回なら卒業。そうでない文は「聞き取り苦手」に入る。
  * 文の中身も記録に残すので、ドリルのファイルが消えても復習できる
  */
 export type Level = 'sound' | 'gist' | 'detail' | 'image'
-export type Reason = 'unknown' | 'phrase' | 'sound' | 'thing' | 'culture'
+export type Reason = 'unknown' | 'slow' | 'phrase' | 'sound' | 'thing' | 'culture'
 /** 以前の版の判定（読み込みのためだけに残す） */
 type OldResult = 'ok' | 'guess' | 'slow' | 'unknown' | 'sound'
 
@@ -19,7 +19,7 @@ export interface ListenLog {
   level?: Level
   reasons?: Reason[]
   replays?: number
-  /** 英文から選んだ語（📕 知らない単語・👂 音・🧺 モノ・🇬🇧 文化） */
+  /** 英文から選んだ語（📕 知らない単語・🐢 すぐ出てこない・👂 音・🧺 モノ・🇬🇧 文化） */
   words?: string[]
   /** ピンと来なかった言い回し（cough … clear up） */
   phrase?: string
@@ -38,6 +38,7 @@ export const LEVELS: { id: Level; label: string; hint: string }[] = [
 ]
 export const REASONS: { id: Reason; label: string }[] = [
   { id: 'unknown', label: '📕 知らない単語' },
+  { id: 'slow', label: '🐢 知ってるけどすぐ出てこない' },
   { id: 'phrase', label: '🧩 言い回し' },
   { id: 'sound', label: '👂 音が取れない' },
   { id: 'thing', label: '🧺 モノのイメージがない' },
