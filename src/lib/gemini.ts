@@ -42,7 +42,7 @@ export async function callGemini(prompt: string): Promise<string> {
           headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
           body: JSON.stringify({
             contents: [{ role: 'user', parts: [{ text: prompt }] }],
-            generationConfig: { maxOutputTokens: 2048, ...(thinking ? { thinkingConfig: thinking } : {}) },
+            generationConfig: { maxOutputTokens: 8192, ...(thinking ? { thinkingConfig: thinking } : {}) },
           }),
           signal: ctrl.signal,
         })
@@ -68,19 +68,33 @@ export async function callGemini(prompt: string): Promise<string> {
   throw new GeminiError(`説明をもらえませんでした（${last}）`)
 }
 
-/** 🇬🇧 知る: イメージが浮かばなかった語の背景を短く説明してもらう */
-export function explain(sentence: string, ja: string, words: string[]) {
-  const target = words.length ? words.join(' / ') : '（文全体）'
+/** 🇬🇧 知る: イメージが浮かばなかった語の背景を短く説明してもらう。知りたいことを書いていれば、それに答える */
+export function explain(sentence: string, ja: string, words: string[], question = '') {
+  const target = words.length ? words.map((w) => `「${w}」`).join('と') : '（とくに指定なし。文の中で、日本人がイメージしにくいもの）'
   return callGemini(`あなたはイギリス在住の日本人向けの英語の先生です。
 学習者は次の英文を聞いて、意味は分かっても、モノや文化のイメージが浮かびませんでした。
 
 英文: ${sentence}
 和訳: ${ja}
 イメージが浮かばなかった語: ${target}
-
-この語について、場面が絵として浮かぶように、日本語で説明してください。
-- イギリスではそれが何で、どんな見た目・どんな場面で使われるか
+${question ? `学習者が知りたいこと: ${question}\n` : ''}
+場面が絵として浮かぶように、日本語で説明してください。
+- イメージが浮かばなかった語が複数あるときは、1 つずつ、全部について説明する。1 つも飛ばさない
+${question ? '- 学習者が知りたいことには、質問が複数あれば全部に、具体的に答える。推測で質問を書き換えない\n' : ''}- イギリスではそれが何で、どんな見た目・どんな場面か。どのくらいよくあることか
 - 日本だと何に近いか、どこが違うか
-- まぎらわしい似た言葉があれば 1 つだけ違いを
-全部で 200〜300 字ほど。見出し・箇条書き・太字などの記号は使わず、ふつうの文章で書いてください。`)
+1 つの話題ごとに【話題】の行で始め、それぞれ 150〜250 字ほど。それ以外の見出し・箇条書き・太字などの記号は使わず、ふつうの文章で書いてください。`)
+}
+
+/** 説明のあとに、続けて質問する */
+export function followUp(sentence: string, ja: string, thread: string, question: string) {
+  return callGemini(`あなたはイギリス在住の日本人向けの英語の先生です。
+英文: ${sentence}
+和訳: ${ja}
+
+ここまでのやりとり:
+${thread}
+
+学習者の続きの質問: ${question}
+
+この質問に、イギリスの実際の様子を具体的に、日本との違いもまじえて、日本語で 150〜300 字ほどで答えてください。見出し・箇条書き・太字などの記号は使わず、ふつうの文章で。`)
 }

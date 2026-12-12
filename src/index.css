@@ -1536,3 +1536,19 @@ button:disabled {
   font-size: 0.9em;
   cursor: pointer;
 }
+
+.explain-text {
+  white-space: pre-wrap;
+}
+.explain-q {
+  display: block;
+  width: 100%;
+  margin-top: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  font: inherit;
+  font-size: 0.95em;
+  background: var(--surface);
+  box-sizing: border-box;
+}

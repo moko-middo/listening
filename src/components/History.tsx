@@ -69,7 +69,7 @@ export function History({ logs }: { logs: ListenLog[] }) {
                 {l.explain && (
                   <details className="explain-old">
                     <summary>🇬🇧 説明</summary>
-                    <p>{l.explain}</p>
+                    <p className="explain-text">{l.explain}</p>
                   </details>
                 )}
               </li>

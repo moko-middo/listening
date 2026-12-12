@@ -16,7 +16,7 @@ import {
   type Reason,
   type WordMemo,
 } from '../lib/listening'
-import { explain } from '../lib/gemini'
+import { explain, followUp } from '../lib/gemini'
 import { speak, stopSpeaking } from '../lib/speech'
 import { scheduleSync, WORDS } from '../lib/sync'
 
@@ -63,6 +63,7 @@ export function Listen({ logs, setLogs }: { logs: ListenLog[]; setLogs: (f: (pre
   const [count, setCount] = useState(0) // 何文目か（同じ文がもう一度出たときも読み上げ直すため）
   // 🇬🇧 知る の説明
   const [explainText, setExplainText] = useState('')
+  const [question, setQuestion] = useState('') // 知りたいこと（説明の前）・続けて聞くこと（説明のあと）
   const [explainState, setExplainState] = useState<'idle' | 'busy' | string>('idle')
   const [waited, setWaited] = useState(0)
 
@@ -104,6 +105,7 @@ export function Listen({ logs, setLogs }: { logs: ListenLog[]; setLogs: (f: (pre
     setPicks(new Set())
     setReplays(0)
     setExplainText('')
+    setQuestion('')
     setExplainState('idle')
     if (current) {
       const t = window.setTimeout(() => speak(current.text, { rate: playRate }), 300)
@@ -179,12 +181,32 @@ export function Listen({ logs, setLogs }: { logs: ListenLog[]; setLogs: (f: (pre
       else chosen.push(ws[i])
       prev = i
     }
+    const q = question.trim()
+    await withWait(async () => {
+      const text = explain(current.text, current.ja, chosen, q)
+      setExplainText((q ? `Q. ${q}\n\n` : '') + (await text))
+      setQuestion('')
+    })
+  }
+
+  // 説明のあとに、続けて質問する（やりとりは全部記録に残す）
+  const askMore = async () => {
+    const q = question.trim()
+    if (!current || !q) return
+    await withWait(async () => {
+      const answer = await followUp(current.text, current.ja, explainText, q)
+      setExplainText((t) => `${t}\n\nQ. ${q}\n\n${answer}`)
+      setQuestion('')
+    })
+  }
+
+  const withWait = async (f: () => Promise<void>) => {
     setExplainState('busy')
     setWaited(0)
     const t0 = Date.now()
     const tick = window.setInterval(() => setWaited(Math.floor((Date.now() - t0) / 1000)), 1000)
     try {
-      setExplainText(await explain(current.text, current.ja, chosen))
+      await f()
       setExplainState('idle')
     } catch (e) {
       setExplainState(`⚠️ ${(e as Error).message}`)
@@ -275,7 +297,7 @@ export function Listen({ logs, setLogs }: { logs: ListenLog[]; setLogs: (f: (pre
               {current.prev?.explain && (
                 <details className="explain-box" open={phase === 'reveal'}>
                   <summary>🇬🇧 前に読んだ説明</summary>
-                  <p>{current.prev.explain}</p>
+                  <p className="explain-text">{current.prev.explain}</p>
                 </details>
               )}
 
@@ -331,19 +353,33 @@ export function Listen({ logs, setLogs }: { logs: ListenLog[]; setLogs: (f: (pre
                   {pickMode === 'habit' && <p className="listen-pick-note">🔁 引っかかったところを上の英文でタップ（なくてもOK。単語メモには入りません）</p>}
                   {pickMode === 'learn' && (
                     <>
-                      <p className="listen-pick-note">🇬🇧 イメージが浮かばなかった語を上の英文でタップして「説明を読む」</p>
-                      {explainText ? (
+                      <p className="listen-pick-note">🇬🇧 イメージが浮かばなかった語を上の英文でタップ（いくつでも）。知りたいことも書けます</p>
+                      {explainText && (
                         <div className="explain-box">
-                          <p>{explainText}</p>
+                          <p className="explain-text">{explainText}</p>
                           <button className="link-btn small" onClick={() => play()}>
                             ▶ 読んだらもう一度聞く
                           </button>
                         </div>
-                      ) : (
-                        <button className="sub-btn explain-btn" onClick={askExplain} disabled={explainState === 'busy'}>
-                          {explainState === 'busy' ? `Gemini が書いています…（${waited}秒）` : '💡 説明を読む'}
-                        </button>
                       )}
+                      <textarea
+                        className="explain-q"
+                        rows={2}
+                        value={question}
+                        onChange={(e) => setQuestion(e.target.value)}
+                        placeholder={
+                          explainText
+                            ? 'もっと聞きたいこと（例：道に向けた防犯カメラもよくある？）'
+                            : '知りたいことがあれば（なくてもOK）\n例：WhatsApp はイギリスでどんな位置づけ？／見守りって防犯カメラとか？'
+                        }
+                      />
+                      <button
+                        className="sub-btn explain-btn"
+                        onClick={explainText ? askMore : askExplain}
+                        disabled={explainState === 'busy' || (!!explainText && !question.trim())}
+                      >
+                        {explainState === 'busy' ? `Gemini が書いています…（${waited}秒）` : explainText ? '💬 続けて聞く' : '💡 説明を読む'}
+                      </button>
                       {explainState !== 'idle' && explainState !== 'busy' && <p className="small">{explainState}</p>}
                     </>
                   )}
