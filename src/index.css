@@ -1433,22 +1433,7 @@ button:disabled {
   color: #8a4b12;
   font-weight: 600;
 }
-.listen-word.picked-phrase {
-  background: #e3ecfb;
-  border: 1px solid #4a74c9;
-  color: #2c4f99;
-}
-.listen-word.picked-sound {
-  background: #fdf0d5;
-  border: 1px solid #d99a1f;
-  color: #8a5a00;
-}
-.listen-word.picked-thing,
-.listen-word.picked-culture {
-  background: #e6f4ea;
-  border: 1px solid #3c8c5a;
-  color: #24633b;
-}
+
 .pick-mode {
   display: flex;
   flex-wrap: wrap;
@@ -1497,4 +1482,57 @@ button:disabled {
 }
 .history-day .history li p {
   margin: 4px 0;
+}
+
+.reasons .reason-chip {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  width: 100%;
+  border-radius: 12px;
+  text-align: left;
+}
+.reason-chip small {
+  font-weight: 400;
+  color: var(--text-muted);
+  font-size: 0.8em;
+}
+.reason-help {
+  margin-top: 10px;
+  font-size: 0.9em;
+}
+.reason-help summary {
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.reason-help div {
+  margin-top: 8px;
+}
+.reason-help p {
+  margin: 2px 0;
+  line-height: 1.6;
+}
+.explain-box {
+  margin-top: 12px;
+  padding: 12px 14px;
+  border-left: 3px solid var(--primary);
+  background: var(--surface);
+  border-radius: 8px;
+  line-height: 1.7;
+}
+.explain-box summary {
+  font-weight: 600;
+  cursor: pointer;
+}
+.explain-btn {
+  margin-top: 10px;
+}
+.auto-rate {
+  color: var(--primary);
+  font-weight: 600;
+}
+.explain-old summary {
+  font-size: 0.9em;
+  cursor: pointer;
 }

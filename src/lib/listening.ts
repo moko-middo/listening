@@ -3,13 +3,15 @@ import type { Problem } from '../types'
 /**
  * 聞き取り。ドリルの英文を 1 文ずつ聞いて、どこまで届いたか・何で引っかかったかを自分で記録する
  * - level（どこまで届いたか）: sound 音 → gist 大意 → detail 詳細 → image 映像（＝完璧）
- * - reasons（何で引っかかったか、一番大きいもの 1 つ）: unknown 知らない単語 / slow 知ってるけどすぐ出てこない / phrase 言い回し（組み合わせがピンと来ない） / sound 音が取れない / thing モノのイメージがない / culture 文化のイメージがない
+ * - reasons（何で引っかかったか、一番大きいもの 1 つ）: あとで何をすればなおるかで 3 つに分ける
+ *   memorize 📕 覚える（単語アプリで） / habit 🔁 慣れる（同じ文を速くして聞き直す） / learn 🇬🇧 知る（Gemini の説明を読む）
+ *   以前の版の理由（unknown / slow / phrase / sound / thing / culture）は groupOf で 3 つに読み替える
  * - replays: 文字を見る前に「もう一度聞く」を押した回数
  * 映像まで届いて、聞き返しが 0 回なら卒業。そうでない文は「聞き取り苦手」に入る。
  * 文の中身も記録に残すので、ドリルのファイルが消えても復習できる
  */
 export type Level = 'sound' | 'gist' | 'detail' | 'image'
-export type Reason = 'unknown' | 'slow' | 'phrase' | 'sound' | 'thing' | 'culture'
+export type Reason = 'memorize' | 'habit' | 'learn'
 /** 以前の版の判定（読み込みのためだけに残す） */
 type OldResult = 'ok' | 'guess' | 'slow' | 'unknown' | 'sound'
 
@@ -17,12 +19,15 @@ export interface ListenLog {
   problemId: string
   at: string
   level?: Level
-  reasons?: Reason[]
+  /** 以前の版の理由も入っている（groupOf で読み替える） */
+  reasons?: string[]
   replays?: number
-  /** 英文から選んだ語（📕 知らない単語・🐢 すぐ出てこない・👂 音・🧺 モノ・🇬🇧 文化） */
+  /** 英文から選んだ語 */
   words?: string[]
-  /** ピンと来なかった言い回し（cough … clear up） */
+  /** 以前の版：ピンと来なかった言い回し（cough … clear up） */
   phrase?: string
+  /** 🇬🇧 知る で Gemini に書いてもらった説明 */
+  explain?: string
   /** 以前の版の判定 */
   result?: OldResult
   text: string
@@ -36,14 +41,37 @@ export const LEVELS: { id: Level; label: string; hint: string }[] = [
   { id: 'detail', label: '🔍 詳細', hint: '誰が何をどうしたかまで' },
   { id: 'image', label: '🎬 映像', hint: '場面が絵として浮かんだ' },
 ]
-export const REASONS: { id: Reason; label: string }[] = [
-  { id: 'unknown', label: '📕 知らない単語' },
-  { id: 'slow', label: '🐢 知ってるけどすぐ出てこない' },
-  { id: 'phrase', label: '🧩 言い回し' },
-  { id: 'sound', label: '👂 音が取れない' },
-  { id: 'thing', label: '🧺 モノのイメージがない' },
-  { id: 'culture', label: '🇬🇧 文化のイメージがない' },
+export const REASONS: { id: Reason; label: string; short: string; detail: string }[] = [
+  {
+    id: 'memorize',
+    label: '📕 覚える',
+    short: '見たことも聞いたこともない単語',
+    detail:
+      '知らない単語は、覚えるしかありません。タップした単語は単語メモに入るので、単語アプリで覚えましょう。このアプリでは、覚えたあとに「聞き取り苦手」でもう一度聞いて確かめます。',
+  },
+  {
+    id: 'habit',
+    label: '🔁 慣れる',
+    short: '知ってるのにすぐ出てこない・音が取れない・言い回しがピンと来ない',
+    detail:
+      '頭では知っているのに、耳が追いついていない状態です。単語を覚え直す必要はありません。「聞き取り苦手」で同じ文を何度も聞き、くり返すたびに 1.1× → 1.2× → 1.3× と少しずつ速くします。聞き返さずに場面が浮かべば卒業です。引っかかったところをタップすると記録に残ります（単語メモには入りません）。',
+  },
+  {
+    id: 'learn',
+    label: '🇬🇧 知る',
+    short: 'モノや文化のイメージがない',
+    detail:
+      '言葉ではなく、背景を知らないのが原因です。イメージが浮かばなかった語をタップして「説明を読む」を押すと、Gemini がイギリスでの様子や日本との違いを短く説明します。読んでからもう一度聞きましょう。説明は記録に残り、「聞き取り苦手」で復習するときにも出てきます。',
+  },
 ]
+
+/** 以前の版の理由も含めて、3 つのどれに当たるか */
+export function groupOf(r: string): Reason {
+  if (r === 'memorize' || r === 'unknown') return 'memorize'
+  if (r === 'learn' || r === 'thing' || r === 'culture') return 'learn'
+  return 'habit'
+}
+export const groupsOf = (l: ListenLog): Reason[] => [...new Set((l.reasons ?? []).map(groupOf))]
 
 /** 卒業したか（映像まで届いて、聞き返しなし） */
 export const graduated = (l: ListenLog) => (l.level ? l.level === 'image' && !l.replays : l.result === 'ok')
@@ -56,7 +84,7 @@ export function describe(l: ListenLog) {
   }
   const parts = [`${LEVELS.find((x) => x.id === l.level)!.label}まで`]
   if (l.replays) parts.push(`聞き返し${l.replays}回`)
-  for (const r of l.reasons ?? []) parts.push(REASONS.find((x) => x.id === r)!.label)
+  for (const r of groupsOf(l)) parts.push(REASONS.find((x) => x.id === r)!.label)
   if (l.words?.length) parts.push(`（${l.words.join(' / ')}）`)
   if (l.phrase) parts.push(`（${l.phrase}）`)
   return parts.join('・')

@@ -4,6 +4,7 @@ import { useLocalStorage } from '../hooks/useLocalStorage'
 import {
   describe,
   graduated,
+  groupsOf,
   latest,
   LEVELS,
   newId,
@@ -15,6 +16,7 @@ import {
   type Reason,
   type WordMemo,
 } from '../lib/listening'
+import { explain } from '../lib/gemini'
 import { speak, stopSpeaking } from '../lib/speech'
 import { scheduleSync, WORDS } from '../lib/sync'
 
@@ -29,7 +31,19 @@ interface Item {
   note?: string
   /** 聞き取り苦手の復習のときは、前回の判定 */
   prev?: ListenLog
+  /** 🔁 慣れる で何回聞き直したか（そのぶん速くする） */
+  tries?: number
 }
+
+/** 🔁 慣れる を初めて選んでから、その文を何回聞いたか */
+const triesOf = (logs: ListenLog[], id: string) => {
+  const mine = logs.filter((x) => x.problemId === id).sort((a, b) => a.at.localeCompare(b.at))
+  const first = mine.findIndex((x) => groupsOf(x).includes('habit'))
+  return first < 0 ? 0 : mine.length - first
+}
+
+/** 🔁 慣れる の文は、くり返すたびに 0.1 ずつ速くする（1.3× まで） */
+const autoRateOf = (item?: Item) => (item?.tries ? Math.min(1.3, Math.round((1 + 0.1 * item.tries) * 10) / 10) : 0)
 
 /** 聞くタブ: ドリルの英文を 1 文ずつ聞いて、どこまで届いたかを自分で記録する */
 export function Listen({ logs, setLogs }: { logs: ListenLog[]; setLogs: (f: (prev: ListenLog[]) => ListenLog[]) => void }) {
@@ -47,6 +61,10 @@ export function Listen({ logs, setLogs }: { logs: ListenLog[]; setLogs: (f: (pre
   const pickMode: Reason | null = [...reasons][0] ?? null
   const [replays, setReplays] = useState(0) // 文字を見る前に聞き返した回数
   const [count, setCount] = useState(0) // 何文目か（同じ文がもう一度出たときも読み上げ直すため）
+  // 🇬🇧 知る の説明
+  const [explainText, setExplainText] = useState('')
+  const [explainState, setExplainState] = useState<'idle' | 'busy' | string>('idle')
+  const [waited, setWaited] = useState(0)
 
   const last = useMemo(() => latest(logs), [logs])
   const weak = [...last.values()].filter((l) => !graduated(l))
@@ -54,7 +72,14 @@ export function Listen({ logs, setLogs }: { logs: ListenLog[]; setLogs: (f: (pre
 
   const queue: Item[] =
     filter === WEAK
-      ? weak.map((l) => ({ id: l.problemId, text: l.text, ja: l.ja, tag: l.tag, prev: l }))
+      ? weak.map((l) => ({
+          id: l.problemId,
+          text: l.text,
+          ja: l.ja,
+          tag: l.tag,
+          prev: l,
+          tries: triesOf(logs, l.problemId),
+        }))
       : (DRILLS.find((d) => d.label === filter)?.problems ?? [])
           .filter((p) => !last.has(p.id))
           .map((p) => ({ id: p.id, text: sentenceOf(p), ja: p.ja, tag: p.tag, note: p.note }))
@@ -62,11 +87,13 @@ export function Listen({ logs, setLogs }: { logs: ListenLog[]; setLogs: (f: (pre
   // 聞き取り苦手をひと回りしたら、もう一周
   if (filter === WEAK && pending.length === 0 && queue.length > 0) pending = queue
   const current = pending[0]
+  const autoRate = autoRateOf(current)
+  const playRate = Math.max(rate, autoRate)
 
   const play = () => {
     if (!current) return
     if (phase === 'listen') setReplays((n) => n + 1)
-    speak(current.text, { rate })
+    speak(current.text, { rate: playRate })
   }
 
   // 新しい文になったら、すぐに読み上げる
@@ -76,8 +103,10 @@ export function Listen({ logs, setLogs }: { logs: ListenLog[]; setLogs: (f: (pre
     setReasons(new Set())
     setPicks(new Set())
     setReplays(0)
+    setExplainText('')
+    setExplainState('idle')
     if (current) {
-      const t = window.setTimeout(() => speak(current.text, { rate }), 300)
+      const t = window.setTimeout(() => speak(current.text, { rate: playRate }), 300)
       return () => window.clearTimeout(t)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -98,18 +127,11 @@ export function Listen({ logs, setLogs }: { logs: ListenLog[]; setLogs: (f: (pre
     // 隣り合った語は 1 つの表現にまとめる（sort + it + out → sort it out）
     const chosen: string[] = []
     let prev = -2
-    for (const i of why.length && !why.includes('phrase') ? [...picks].sort((a, b) => a - b) : []) {
+    for (const i of why.length ? [...picks].sort((a, b) => a - b) : []) {
       if (i === prev + 1) chosen[chosen.length - 1] += ` ${words[i]}`
       else chosen.push(words[i])
       prev = i
     }
-    // 言い回しは選んだ語を 1 つにつなぐ（離れているところは …）
-    const phrase = why.includes('phrase')
-      ? [...picks]
-          .sort((a, b) => a - b)
-          .map((i, k, a) => (k > 0 && a[k - 1] !== i - 1 ? `… ${words[i]}` : words[i]))
-          .join(' ')
-      : ''
     const log: ListenLog = {
       problemId: current.id,
       at: new Date().toISOString(),
@@ -117,21 +139,19 @@ export function Listen({ logs, setLogs }: { logs: ListenLog[]; setLogs: (f: (pre
       ...(why.length ? { reasons: why } : {}),
       ...(replays ? { replays } : {}),
       ...(chosen.length ? { words: chosen } : {}),
-      ...(phrase ? { phrase } : {}),
+      ...(why.includes('learn') && explainText ? { explain: explainText } : {}),
       text: current.text,
       ja: current.ja,
       tag: current.tag,
     }
     setLogs((prev) => [...prev, log])
-    const memoWords = why.includes('unknown') || why.includes('slow') ? chosen : []
-    if (memoWords.length || phrase) {
+    const memoWords = why.includes('memorize') ? chosen : []
+    if (memoWords.length) {
       setMemos((prev) => {
         const have = new Set(prev.map((m) => m.word.toLowerCase()))
         const add: WordMemo[] = memoWords
           .filter((w, i) => !have.has(w.toLowerCase()) && memoWords.findIndex((x) => x.toLowerCase() === w.toLowerCase()) === i)
           .map((w) => ({ id: newId(), word: w, at: log.at, source: 'listening' as const, context: current.text, ja: current.ja }))
-        if (phrase && !have.has(phrase.toLowerCase()))
-          add.push({ id: newId(), word: phrase, at: log.at, source: 'listening', kind: 'phrase', context: current.text, ja: current.ja })
         return [...prev, ...add]
       })
     }
@@ -146,6 +166,31 @@ export function Listen({ logs, setLogs }: { logs: ListenLog[]; setLogs: (f: (pre
     const on = !reasons.has(r)
     setReasons(on ? new Set([r]) : new Set())
     setPicks(new Set())
+  }
+
+  // 🇬🇧 知る: タップした語の背景を Gemini に説明してもらう
+  const askExplain = async () => {
+    if (!current) return
+    const ws = wordsOf(current.text)
+    const chosen: string[] = []
+    let prev = -2
+    for (const i of [...picks].sort((a, b) => a - b)) {
+      if (i === prev + 1) chosen[chosen.length - 1] += ` ${ws[i]}`
+      else chosen.push(ws[i])
+      prev = i
+    }
+    setExplainState('busy')
+    setWaited(0)
+    const t0 = Date.now()
+    const tick = window.setInterval(() => setWaited(Math.floor((Date.now() - t0) / 1000)), 1000)
+    try {
+      setExplainText(await explain(current.text, current.ja, chosen))
+      setExplainState('idle')
+    } catch (e) {
+      setExplainState(`⚠️ ${(e as Error).message}`)
+    } finally {
+      window.clearInterval(tick)
+    }
   }
 
   const toggle = (i: number) => {
@@ -202,6 +247,7 @@ export function Listen({ logs, setLogs }: { logs: ListenLog[]; setLogs: (f: (pre
               前回：{describe(current.prev)}
             </p>
           )}
+          {autoRate > rate && phase === 'listen' && <p className="small auto-rate">🔁 慣れる：今回は {playRate}× で聞きます</p>}
 
           {phase === 'listen' ? (
             <button className="primary-btn next" onClick={() => setPhase('reveal')}>
@@ -214,7 +260,7 @@ export function Listen({ logs, setLogs }: { logs: ListenLog[]; setLogs: (f: (pre
                   phase === 'why' && pickMode ? (
                     <button
                       key={i}
-                      className={`listen-word${picks.has(i) ? ` picked picked-${pickMode}` : ''}`}
+                      className={`listen-word${picks.has(i) ? ' picked' : ''}`}
                       onClick={() => toggle(i)}
                     >
                       {w}
@@ -226,6 +272,12 @@ export function Listen({ logs, setLogs }: { logs: ListenLog[]; setLogs: (f: (pre
               </p>
               <p className="listen-ja">{current.ja}</p>
               {current.note && <p className="note">{current.note}</p>}
+              {current.prev?.explain && (
+                <details className="explain-box" open={phase === 'reveal'}>
+                  <summary>🇬🇧 前に読んだ説明</summary>
+                  <p>{current.prev.explain}</p>
+                </details>
+              )}
 
               {phase === 'reveal' ? (
                 <>
@@ -257,26 +309,43 @@ export function Listen({ logs, setLogs }: { logs: ListenLog[]; setLogs: (f: (pre
                   <div className="reasons">
                     {REASONS.map((r) => (
                       <button key={r.id} className={`reason-chip${reasons.has(r.id) ? ' on' : ''}`} onClick={() => toggleReason(r.id)}>
-                        {r.label}
+                        <b>{r.label}</b>
+                        <small>{r.short}</small>
                       </button>
                     ))}
                   </div>
-                  {pickMode === 'unknown' && (
-                    <p className="listen-pick-note">📕 知らなかった単語を上の英文でタップ（続けて選ぶと 1 つの表現になります）</p>
+                  <details className="reason-help">
+                    <summary>？ 3つの選び方と、あとでどう復習するか</summary>
+                    {REASONS.map((r) => (
+                      <div key={r.id}>
+                        <p>
+                          <b>{r.label}</b>（{r.short}）
+                        </p>
+                        <p>{r.detail}</p>
+                      </div>
+                    ))}
+                  </details>
+                  {pickMode === 'memorize' && (
+                    <p className="listen-pick-note">📕 知らなかった単語を上の英文でタップ（続けて選ぶと 1 つの表現になります。単語メモに入ります）</p>
                   )}
-                  {pickMode === 'slow' && (
-                    <p className="listen-pick-note">🐢 意味がすぐ出てこなかった単語を上の英文でタップ（単語メモに入ります）</p>
-                  )}
-                  {pickMode === 'phrase' && (
-                    <p className="listen-pick-note">🧩 ピンと来なかった組み合わせを上の英文でタップ（例: cough と clear up）</p>
-                  )}
-                  {pickMode === 'sound' && (
-                    <p className="listen-pick-note">👂 聞き取れなかったところを上の英文でタップ（記録に残ります。単語メモには入りません）</p>
-                  )}
-                  {(pickMode === 'thing' || pickMode === 'culture') && (
-                    <p className="listen-pick-note">
-                      {pickMode === 'thing' ? '🧺' : '🇬🇧'} イメージが浮かばなかった語を上の英文でタップ（記録に残ります。単語メモには入りません）
-                    </p>
+                  {pickMode === 'habit' && <p className="listen-pick-note">🔁 引っかかったところを上の英文でタップ（なくてもOK。単語メモには入りません）</p>}
+                  {pickMode === 'learn' && (
+                    <>
+                      <p className="listen-pick-note">🇬🇧 イメージが浮かばなかった語を上の英文でタップして「説明を読む」</p>
+                      {explainText ? (
+                        <div className="explain-box">
+                          <p>{explainText}</p>
+                          <button className="link-btn small" onClick={() => play()}>
+                            ▶ 読んだらもう一度聞く
+                          </button>
+                        </div>
+                      ) : (
+                        <button className="sub-btn explain-btn" onClick={askExplain} disabled={explainState === 'busy'}>
+                          {explainState === 'busy' ? `Gemini が書いています…（${waited}秒）` : '💡 説明を読む'}
+                        </button>
+                      )}
+                      {explainState !== 'idle' && explainState !== 'busy' && <p className="small">{explainState}</p>}
+                    </>
                   )}
                   <div className="judge">
                     <button className="primary-btn" onClick={() => record(level!)}>
@@ -327,6 +396,5 @@ export function Listen({ logs, setLogs }: { logs: ListenLog[]; setLogs: (f: (pre
 /** 選んだ語のまとまりの数（隣り合った語は 1 つの表現） */
 const groups = (picked: Set<number>) => [...picked].filter((i) => !picked.has(i - 1)).length
 
-/** 単語メモに入る数（知らない単語・すぐ出てこない単語のまとまり ＋ 言い回し 1 つ） */
-const memoCount = (reasons: Set<Reason>, picks: Set<number>) =>
-  (reasons.has('unknown') || reasons.has('slow') ? groups(picks) : 0) + (reasons.has('phrase') && picks.size ? 1 : 0)
+/** 単語メモに入る数（📕 覚える で選んだ語のまとまり） */
+const memoCount = (reasons: Set<Reason>, picks: Set<number>) => (reasons.has('memorize') ? groups(picks) : 0)

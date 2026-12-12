@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { localDate } from '../lib/earnings'
-import { describe, graduated, latest, LEVELS, REASONS, type ListenLog } from '../lib/listening'
+import { describe, graduated, groupsOf, latest, LEVELS, REASONS, type ListenLog } from '../lib/listening'
 
 const md = (date: string) => {
   const d = new Date(`${date}T12:00:00`)
@@ -17,7 +17,7 @@ export function History({ logs }: { logs: ListenLog[] }) {
   const weak = [...last.values()].filter((l) => !graduated(l)).length
   const counted = logs.filter((l) => l.level)
   const levelCount = (id: string) => counted.filter((l) => l.level === id).length
-  const reasonCount = (id: string) => counted.filter((l) => l.reasons?.includes(id as never)).length
+  const reasonCount = (id: string) => counted.filter((l) => groupsOf(l).includes(id as never)).length
 
   const days = new Map<string, ListenLog[]>()
   for (const l of [...logs].sort((a, b) => b.at.localeCompare(a.at))) {
@@ -66,6 +66,12 @@ export function History({ logs }: { logs: ListenLog[] }) {
               <li key={`${l.problemId}|${l.at}`}>
                 <p>{l.text}</p>
                 <p className="muted">{describe(l)}</p>
+                {l.explain && (
+                  <details className="explain-old">
+                    <summary>🇬🇧 説明</summary>
+                    <p>{l.explain}</p>
+                  </details>
+                )}
               </li>
             ))}
           </ul>

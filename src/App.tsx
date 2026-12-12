@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { DailyBar } from './components/DailyBar'
 import { Earnings } from './components/Earnings'
+import { GeminiSettings } from './components/GeminiSettings'
 import { History } from './components/History'
 import { Listen } from './components/Listen'
 import { SyncSettings, useSyncConfig } from './components/SyncSettings'
@@ -86,7 +87,10 @@ export default function App() {
       ) : tab === 'history' ? (
         <History logs={logs} />
       ) : tab === 'settings' ? (
-        <SyncSettings />
+        <>
+          <SyncSettings />
+          <GeminiSettings />
+        </>
       ) : DRILLS.length === 0 ? (
         <div className="done">
           {sync ? (
