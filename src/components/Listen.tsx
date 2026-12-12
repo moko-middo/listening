@@ -22,6 +22,7 @@ import { scheduleSync, WORDS } from '../lib/sync'
 
 const WEAK = '👂 聞き取り苦手'
 const RATES = [1, 1.1, 1.2, 1.3]
+const FILTER_KEY = 'listening.filter' // 前回聞いていたドリル
 
 interface Item {
   id: string
@@ -50,7 +51,20 @@ export function Listen({ logs, setLogs }: { logs: ListenLog[]; setLogs: (f: (pre
   const [, setMemos] = useLocalStorage<WordMemo[]>(WORDS, [])
   const [savedRate, setRate] = useLocalStorage('listening.rate', 1)
   const rate = RATES.includes(savedRate) ? savedRate : 1
-  const [filter, setFilter] = useState(DRILLS[0]?.label ?? WEAK)
+  // 開いたときは、前回のドリルの続きから（終わっていたら、残りのあるドリル → 聞き取り苦手の順）
+  const [filter, setFilter] = useState(() => {
+    const last = latest(logs)
+    const left = (label: string) => DRILLS.find((d) => d.label === label)?.problems.some((p) => !last.has(p.id)) ?? false
+    const hasWeak = [...last.values()].some((l) => !graduated(l))
+    let saved = ''
+    try {
+      saved = localStorage.getItem(FILTER_KEY) ?? ''
+    } catch {
+      // 読めなければ前回なし
+    }
+    if (saved === WEAK ? hasWeak : left(saved)) return saved
+    return DRILLS.find((d) => left(d.label))?.label ?? (hasWeak ? WEAK : (DRILLS[0]?.label ?? WEAK))
+  })
   // この回にもう出した文（聞き取り苦手は、判定が ok になるまで残るので、ひと回りずつ出す）
   const [seen, setSeen] = useState<Set<string>>(new Set())
   const [phase, setPhase] = useState<'listen' | 'reveal' | 'why'>('listen')
@@ -119,6 +133,11 @@ export function Listen({ logs, setLogs }: { logs: ListenLog[]; setLogs: (f: (pre
   const choose = (f: string) => {
     stopSpeaking()
     setFilter(f)
+    try {
+      localStorage.setItem(FILTER_KEY, f)
+    } catch {
+      // 保存できなくても続ける
+    }
     setSeen(new Set())
   }
 
