@@ -84,6 +84,9 @@ export function Listen({ logs, setLogs }: { logs: ListenLog[]; setLogs: (f: (pre
   const [picks, setPicks] = useState<Set<number>>(new Set())
   const pickMode: Reason | null = [...reasons][0] ?? null
   const [replays, setReplays] = useState(0) // 文字を見る前に聞き返した回数
+  // 開いてすぐは鳴らさない。一度 ▶ を押したら、次の文からは自動で読み上げる
+  const [started, setStarted] = useState(false)
+  const [heard, setHeard] = useState(false) // この文をもう聞いたか（最初の 1 回は聞き返しに数えない）
   const [count, setCount] = useState(0) // 何文目か（同じ文がもう一度出たときも読み上げ直すため）
   // 🇬🇧 知る の説明
   const [explainText, setExplainText] = useState('')
@@ -121,20 +124,23 @@ export function Listen({ logs, setLogs }: { logs: ListenLog[]; setLogs: (f: (pre
 
   const play = () => {
     if (!current) return
-    if (phase === 'listen') setReplays((n) => n + 1)
+    if (phase === 'listen' && heard) setReplays((n) => n + 1)
+    setStarted(true)
+    setHeard(true)
     speak(current.text, { rate: playRate })
   }
 
-  // 新しい文になったら、すぐに読み上げる
+  // 新しい文になったら、すぐに読み上げる（開いてすぐの 1 文目は、▶ を押すまで鳴らさない）
   useEffect(() => {
     setPhase('listen')
     setLevel(null)
     setReasons(new Set())
     setPicks(new Set())
     setReplays(0)
+    setHeard(started)
     setExplainText('')
     setExplainState('idle')
-    if (current) {
+    if (current && started) {
       const t = window.setTimeout(() => speak(current.text, { rate: playRate }), 300)
       return () => window.clearTimeout(t)
     }
@@ -283,7 +289,7 @@ export function Listen({ logs, setLogs }: { logs: ListenLog[]; setLogs: (f: (pre
 
           <div className="listen-controls">
             <button className="primary-btn listen-play" onClick={() => play()}>
-              ▶ もう一度聞く
+              {heard ? '▶ もう一度聞く' : '▶ 聞く'}
             </button>
             <div className="listen-rates" role="group" aria-label="速さ">
               {RATES.map((r) => (
