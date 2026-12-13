@@ -16,7 +16,7 @@ import {
   type Reason,
   type WordMemo,
 } from '../lib/listening'
-import { explain } from '../lib/gemini'
+import { cachedExplain, EXPLAINS, getExplain, type Explain } from '../lib/explains'
 import { speak, stopSpeaking } from '../lib/speech'
 import { scheduleSync, WORDS } from '../lib/sync'
 
@@ -87,6 +87,8 @@ export function Listen({ logs, setLogs }: { logs: ListenLog[]; setLogs: (f: (pre
   const [count, setCount] = useState(0) // 何文目か（同じ文がもう一度出たときも読み上げ直すため）
   // 🇬🇧 知る の説明
   const [explainText, setExplainText] = useState('')
+  // 裏で先に書いておいた説明（書けたら読み直される）
+  const [explains] = useLocalStorage<Explain[]>(EXPLAINS, [])
   const [explainState, setExplainState] = useState<'idle' | 'busy' | string>('idle')
   const [waited, setWaited] = useState(0)
 
@@ -206,7 +208,12 @@ export function Listen({ logs, setLogs }: { logs: ListenLog[]; setLogs: (f: (pre
   // 🇬🇧 知る苦手: 文字を見たら、前に選んだ語の背景を Gemini が勝手に説明する（前に説明があればそれを出す）
   const currentId = useRef('')
   currentId.current = current?.id ?? ''
-  const needExplain = weakGroup === 'learn' && phase !== 'listen' && !!current && !current.prev?.explain
+  const cached = useMemo(
+    () => (current ? cachedExplain(current.id, current.prev?.words ?? []) : ''),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [current?.id, explains],
+  )
+  const needExplain = weakGroup === 'learn' && phase !== 'listen' && !!current && !current.prev?.explain && !cached
   const askExplain = async () => {
     if (!current) return
     const id = current.id
@@ -215,7 +222,8 @@ export function Listen({ logs, setLogs }: { logs: ListenLog[]; setLogs: (f: (pre
     const t0 = Date.now()
     const tick = window.setInterval(() => setWaited(Math.floor((Date.now() - t0) / 1000)), 1000)
     try {
-      const text = await explain(current.text, current.ja, current.prev?.words ?? [])
+      // 裏で書いている最中なら、それを待つ（二重に頼まない）
+      const text = await getExplain({ id, text: current.text, ja: current.ja, words: current.prev?.words ?? [] })
       if (currentId.current !== id) return
       setExplainText(text)
       setExplainState('idle')
@@ -229,7 +237,7 @@ export function Listen({ logs, setLogs }: { logs: ListenLog[]; setLogs: (f: (pre
     if (needExplain && !explainText && explainState === 'idle') void askExplain()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [needExplain, current?.id, count])
-  const shownExplain = explainText || current?.prev?.explain || ''
+  const shownExplain = explainText || current?.prev?.explain || cached
 
   const toggle = (i: number) => {
     if (!pickMode) return

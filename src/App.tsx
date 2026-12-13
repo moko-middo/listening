@@ -11,6 +11,7 @@ import { useNewVersion } from './hooks/useNewVersion'
 import { DRILLS } from './lib/drills'
 import { daily, earnings, yen } from './lib/earnings'
 import type { ListenLog } from './lib/listening'
+import { prefetchExplains } from './lib/explains'
 import { LOGS, syncNow } from './lib/sync'
 
 type Tab = 'listen' | 'memos' | 'history' | 'settings' | 'rewards' // rewards は💰ボタンから開くページ
@@ -19,6 +20,10 @@ export default function App() {
   const [tab, setTab] = useState<Tab>('listen')
   const [logs, setLogs] = useLocalStorage<ListenLog[]>(LOGS, [])
   const days = useMemo(() => earnings(logs), [logs])
+  // 🇬🇧 知る苦手 に入った文の説明を、裏で先に書いておく（苦手ドリルで待たないように）
+  useEffect(() => {
+    void prefetchExplains(logs)
+  }, [logs])
   const earned = days.reduce((s, d) => s + d.total, 0)
   const today = daily(logs)
   const sync = useSyncConfig()

@@ -27,6 +27,8 @@ const LISTS: Record<string, (x: Record<string, unknown>) => string> = {
   [LOGS]: (x) => `${x.problemId}|${x.at}`,
   // 単語メモ（毎朝のドリル作りで読む）
   [WORDS]: (x) => String(x.id),
+  // 🇬🇧 知る の説明（先に裏で書いておいたもの。文ごとに 1 つ）
+  'listening.explains': (x) => String(x.id),
 }
 /** 記録から作るもの（手で書きかえない） */
 const EARNINGS = 'listening.earnings'
