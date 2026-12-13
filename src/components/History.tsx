@@ -1,86 +1,117 @@
 import { useState } from 'react'
-import { localDate } from '../lib/earnings'
-import { describe, graduated, groupsOf, latest, LEVELS, REASONS, type ListenLog } from '../lib/listening'
+import { GOAL, localDate } from '../lib/earnings'
+import { describe, graduated, latest, type ListenLog } from '../lib/listening'
 
-const md = (date: string) => {
-  const d = new Date(`${date}T12:00:00`)
-  return `${d.getMonth() + 1}/${d.getDate()}`
-}
+const WEEK = ['日', '月', '火', '水', '木', '金', '土']
 
-/** 最初に出す日数（「もっと見る」で全部） */
-const DAYS = 7
+/** 聞いた数で色の濃さを決める（0 / 少し / 目標達成 / 目標の 2 倍以上） */
+const levelOf = (n: number) => (n === 0 ? 0 : n < GOAL ? 1 : n < GOAL * 2 ? 2 : 3)
 
-/** 履歴タブ: 引っかかりの内訳と、日ごとに聞いた文 */
+/** 履歴タブ: がんばった日がひと目で分かるカレンダー。日をタップすると、その日に聞いた文 */
 export function History({ logs }: { logs: ListenLog[] }) {
-  const [all, setAll] = useState(false)
-  const last = latest(logs)
-  const weak = [...last.values()].filter((l) => !graduated(l)).length
-  const counted = logs.filter((l) => l.level)
-  const levelCount = (id: string) => counted.filter((l) => l.level === id).length
-  const reasonCount = (id: string) => counted.filter((l) => groupsOf(l).includes(id as never)).length
+  const now = new Date()
+  const [month, setMonth] = useState(() => new Date(now.getFullYear(), now.getMonth(), 1))
+  const [picked, setPicked] = useState<string | null>(null)
 
-  const days = new Map<string, ListenLog[]>()
-  for (const l of [...logs].sort((a, b) => b.at.localeCompare(a.at))) {
+  const byDay = new Map<string, ListenLog[]>()
+  for (const l of logs) {
     const d = localDate(new Date(l.at))
-    days.set(d, [...(days.get(d) ?? []), l])
+    byDay.set(d, [...(byDay.get(d) ?? []), l])
   }
-  const list = [...days.entries()]
+  const last = latest(logs)
+  const done = [...last.values()].filter(graduated).length
 
-  if (logs.length === 0) return <p className="muted small">まだ記録がありません。「聞く」タブで聞くと、ここに入ります。</p>
+  // カレンダーのマス（月の初めの曜日まで空ける）
+  const y = month.getFullYear()
+  const m = month.getMonth()
+  const days = new Date(y, m + 1, 0).getDate()
+  const cells: (string | null)[] = [...Array(new Date(y, m, 1).getDay()).fill(null)]
+  for (let d = 1; d <= days; d++) cells.push(localDate(new Date(y, m, d)))
+  const monthDays = cells.filter((c): c is string => !!c && byDay.has(c))
+  const monthCount = monthDays.reduce((s, d) => s + byDay.get(d)!.length, 0)
+  const today = localDate(now)
+  const isThisMonth = y === now.getFullYear() && m === now.getMonth()
+
+  const dayLogs = picked ? [...(byDay.get(picked) ?? [])].sort((a, b) => a.at.localeCompare(b.at)) : []
 
   return (
-    <section className="listen-history">
-      <h3 className="section-title">これまで</h3>
-      <p className="small">
-        聞いた文 {last.size}文（のべ {logs.length}回）・卒業 {last.size - weak}文・苦手 {weak}文
+    <section className="calendar-page">
+      <div className="effort">
+        <div>
+          <strong>{logs.length}</strong>
+          <span className="small muted">文聞いた</span>
+        </div>
+        <div>
+          <strong>{byDay.size}</strong>
+          <span className="small muted">日聞いた</span>
+        </div>
+        <div>
+          <strong>🎬 {done}</strong>
+          <span className="small muted">文卒業</span>
+        </div>
+      </div>
+
+      <div className="cal-head">
+        <button className="link-btn" onClick={() => setMonth(new Date(y, m - 1, 1))} aria-label="前の月">
+          ‹
+        </button>
+        <strong>
+          {y}年{m + 1}月
+        </strong>
+        <button className="link-btn" onClick={() => setMonth(new Date(y, m + 1, 1))} disabled={isThisMonth} aria-label="次の月">
+          ›
+        </button>
+      </div>
+      <p className="muted small cal-sum">
+        この月：{monthDays.length}日・{monthCount}文
       </p>
 
-      <h3 className="section-title">どこまで届いたか</h3>
-      <ul className="breakdown small">
-        {LEVELS.map((l) => (
-          <li key={l.id}>
-            <span>{l.label}</span>
-            <strong>{levelCount(l.id)}</strong>
-          </li>
+      <div className="cal">
+        {WEEK.map((w) => (
+          <span key={w} className="cal-week small muted">
+            {w}
+          </span>
         ))}
-      </ul>
+        {cells.map((d, i) => {
+          if (!d) return <span key={`e${i}`} />
+          const n = byDay.get(d)?.length ?? 0
+          return (
+            <button
+              key={d}
+              className={`cal-day lv${levelOf(n)}${d === today ? ' today' : ''}${d === picked ? ' picked' : ''}`}
+              onClick={() => setPicked(d === picked ? null : d)}
+              disabled={n === 0}
+            >
+              <span className="cal-date">{Number(d.slice(8))}</span>
+              {n > 0 && <span className="cal-n">{n}</span>}
+            </button>
+          )
+        })}
+      </div>
+      <p className="muted small cal-legend">
+        <span className="cal-key lv1" /> 少し　<span className="cal-key lv2" /> {GOAL}文以上　<span className="cal-key lv3" /> {GOAL * 2}文以上
+      </p>
 
-      <h3 className="section-title">一番の引っかかり</h3>
-      <ul className="breakdown small">
-        {REASONS.map((r) => (
-          <li key={r.id}>
-            <span>{r.label}</span>
-            <strong>{reasonCount(r.id)}</strong>
-          </li>
-        ))}
-      </ul>
-
-      <h3 className="section-title">日ごと</h3>
-      {(all ? list : list.slice(0, DAYS)).map(([date, ls]) => (
-        <details key={date} className="history-day">
-          <summary>
-            {md(date)}　{ls.length}文
-          </summary>
-          <ul className="history small">
-            {ls.map((l) => (
+      {picked && (
+        <>
+          <h3 className="section-title">
+            {Number(picked.slice(5, 7))}/{Number(picked.slice(8))} に聞いた文（{dayLogs.length}）
+          </h3>
+          <ul className="day-list small">
+            {dayLogs.map((l) => (
               <li key={`${l.problemId}|${l.at}`}>
                 <p>{l.text}</p>
                 <p className="muted">{describe(l)}</p>
                 {l.explain && (
                   <details className="explain-old">
-                    <summary>🇬🇧 説明</summary>
+                    <summary className="small">🇬🇧 説明を読む</summary>
                     <p className="explain-text">{l.explain}</p>
                   </details>
                 )}
               </li>
             ))}
           </ul>
-        </details>
-      ))}
-      {!all && list.length > DAYS && (
-        <button className="link-btn small more" onClick={() => setAll(true)}>
-          もっと見る（全 {list.length} 日）
-        </button>
+        </>
       )}
     </section>
   )
