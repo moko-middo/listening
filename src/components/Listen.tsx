@@ -22,7 +22,7 @@ import { scheduleSync, WORDS } from '../lib/sync'
 
 /** 苦手ドリル（あとでどうなおすかの 3 つに分ける） */
 const WEAKS: { id: Reason; label: string; note: string }[] = [
-  { id: 'memorize', label: '📕 覚える苦手', note: '単語アプリで覚えた単語が、耳で分かるようになったか確かめます。' },
+  { id: 'memorize', label: '📕 覚える苦手', note: '同じ文で意味と音を覚えます。卒業したら、タップした単語が翌日から毎朝のドリルに出てきます。' },
   { id: 'habit', label: '🔁 慣れる苦手', note: '聞き直すたびに少しずつ速くなります（1.3× まで）。' },
   { id: 'learn', label: '🇬🇧 知る苦手', note: '文字を見ると、引っかかった語の背景を Gemini が説明します。読んでからもう一度聞きましょう。' },
 ]
@@ -189,7 +189,7 @@ export function Listen({ logs, setLogs }: { logs: ListenLog[]; setLogs: (f: (pre
         const have = new Set(prev.map((m) => m.word.toLowerCase()))
         const add: WordMemo[] = memoWords
           .filter((w, i) => !have.has(w.toLowerCase()) && memoWords.findIndex((x) => x.toLowerCase() === w.toLowerCase()) === i)
-          .map((w) => ({ id: newId(), word: w, at: log.at, source: 'listening' as const, context: current.text, ja: current.ja }))
+          .map((w) => ({ id: newId(), word: w, at: log.at, source: 'listening' as const, context: current.text, ja: current.ja, problemId: current.id }))
         return [...prev, ...add]
       })
     }

@@ -18,6 +18,7 @@ const dots = (n: number) => '●'.repeat(Math.min(n, 5)) + '○'.repeat(Math.max
 
 /** いまどうなっているか（短く） */
 function statusOf(w: VocabWord, today: string) {
+  if (w.learning) return '📕 苦手ドリルで練習中（文が卒業したら、翌日から毎朝のドリルに出ます）'
   if (w.pending) return `🎧 ${md(w.pending.date)} のドリルに出しました（聞くのを待っています）`
   if (w.next_review <= today) return '📅 次のドリルに出ます'
   return `📅 次は ${md(w.next_review)}`
@@ -51,7 +52,7 @@ export function Words() {
   const fresh = [...memos].reverse().filter((m) => !processed.has(m.id) && !known.has(m.word.toLowerCase()))
   // 聞くのを待っている → 次に出る → 先の順
   const list = [...vocab.words].sort(
-    (a, b) => Number(!!b.pending) - Number(!!a.pending) || a.next_review.localeCompare(b.next_review) || a.word.localeCompare(b.word),
+    (a, b) => Number(!!b.learning) - Number(!!a.learning) || Number(!!b.pending) - Number(!!a.pending) || a.next_review.localeCompare(b.next_review) || a.word.localeCompare(b.word),
   )
   const shown = all ? list : list.slice(0, 30)
 
@@ -62,13 +63,37 @@ export function Words() {
       </h3>
 
       <details className="word-rule">
-        <summary className="small">毎朝のドリルの作り方</summary>
-        <ul className="small">
-          <li>毎朝 6:10 に、復習日が来た単語を 1 語 1 文にしてドリルに入れます（残りは新しい文）</li>
-          <li>その文を初めて聞いたとき、聞き返さずに 🎬 映像まで届いたら ●が1つ増えて、次の復習は 1 → 3 → 7 → 14 → 30 日後</li>
-          <li>届かなかったら ●は0に戻って、翌日からやり直し</li>
-          <li>●が5つたまったら卒業</li>
-        </ul>
+        <summary className="small">📖 単語のルール</summary>
+        <div className="small">
+          <p>
+            <strong>① 単語の入り方</strong>
+          </p>
+          <ul>
+            <li>
+              聞き取りで <strong>📕 覚える</strong> を選んでタップした単語：その文が「📕 覚える苦手」に入ります。同じ文を聞いて、意味と音をセットで覚えます。
+              聞き返さずに 🎬 映像まで届いたら（文の卒業）、<strong>その翌日</strong>から毎朝のドリルに出ます
+            </li>
+            <li>この画面で足した日常の単語：翌朝、単語リストに入り、そのまま毎朝のドリルに出ます</li>
+          </ul>
+          <p>
+            <strong>② 毎朝のドリルでの復習</strong>
+          </p>
+          <ul>
+            <li>毎朝 6:10 に、復習日が来た単語を 1 語 1 文の<strong>新しい文</strong>にしてドリルに入れます（残りは新しい単語の文）</li>
+            <li>
+              その文を<strong>初めて聞いたとき</strong>、聞き返さずに 🎬 映像まで届いたら ● が 1 つ増えます。次の復習は 1 → 3 → 7 → 14 → 30 日後（聞いた日から数えます）
+            </li>
+            <li>届かなかったら ● は 0 に戻って、翌日からやり直し</li>
+            <li>● が 5 つたまったら、単語も卒業</li>
+          </ul>
+          <p>
+            <strong>③ ドリルの数</strong>
+          </p>
+          <ul>
+            <li>まだ聞いていないドリルが 3 本になるように作ります（たまっている日は作りません。そのぶん復習が少し遅れることがあります）</li>
+            <li>新しいドリルを置いたら、20 文全部聞き終わったドリルを古い順に消します（聞きかけのドリルは消しません）</li>
+          </ul>
+        </div>
       </details>
 
       <div className="memo-form">
@@ -81,7 +106,7 @@ export function Words() {
 
       {fresh.length > 0 && (
         <>
-          <h3 className="section-title small-title">🆕 明日のドリルから入る（{fresh.length}）</h3>
+          <h3 className="section-title small-title">🆕 明日、単語リストに入る（{fresh.length}）</h3>
           <ul className="word-list">
             {fresh.map((m) => (
               <li key={m.id}>
@@ -99,7 +124,7 @@ export function Words() {
                   </button>
                 </div>
                 <p className="muted small">
-                  {m.source === 'memo' ? '📝 日常' : '👂 聞き取り'}
+                  {m.source === 'memo' ? '📝 日常' : m.problemId ? '👂 聞き取り（📕 覚える苦手で文が卒業したら、ドリルに出ます）' : '👂 聞き取り'}
                   {m.context ? `・${m.context}` : ''}
                 </p>
               </li>

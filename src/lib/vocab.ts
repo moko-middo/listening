@@ -16,6 +16,8 @@ export interface VocabWord {
   source?: string
   /** 復習の文を出して、聞き取りの結果を待っている */
   pending?: { problemId: string; date: string }
+  /** 📕覚える の単語: この文が苦手ドリルを卒業するまで、毎朝のドリルに出さない */
+  learning?: { problemId: string; since: string }
   /** 前回の結果（ok: 届いた / ng: やり直し） */
   last_result?: 'ok' | 'ng'
 }

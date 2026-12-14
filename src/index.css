@@ -1685,3 +1685,6 @@ button:disabled {
 .day-list p {
   margin: 2px 0;
 }
+.word-rule p {
+  margin: 8px 0 2px;
+}

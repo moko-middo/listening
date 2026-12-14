@@ -47,7 +47,7 @@ export const REASONS: { id: Reason; label: string; short: string; detail: string
     label: '📕 覚える',
     short: '見たことも聞いたこともない単語',
     detail:
-      '知らない単語は、覚えるしかありません。タップした単語は単語メモに入るので、単語アプリで覚えましょう。覚えたら「📕 覚える苦手」で、耳で分かるようになったか確かめます。',
+      '知らない単語は、覚えるしかありません。まず「📕 覚える苦手」で同じ文を聞いて、意味と音をセットで覚えます。聞き返さずに 🎬 映像まで届いたら卒業。タップした単語は、その翌日から毎朝のドリルに新しい文で出てきます（くわしくは単語タブのルール）。',
   },
   {
     id: 'habit',
@@ -102,6 +102,8 @@ export interface WordMemo {
   /** 出会った文やメモ */
   context?: string
   ja?: string
+  /** 📕覚える でタップした文（この文が苦手ドリルを卒業したら、単語が毎朝のドリルの復習に入る） */
+  problemId?: string
 }
 
 export const sentenceOf = (p: Problem) => p.tokens.map((t) => (t.prefix ? `${t.prefix} ${t.display}` : t.display)).join(' ')
