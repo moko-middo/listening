@@ -8,7 +8,7 @@ import { SyncSettings, useSyncConfig } from './components/SyncSettings'
 import { Words } from './components/Words'
 import { useLocalStorage } from './hooks/useLocalStorage'
 import { useNewVersion } from './hooks/useNewVersion'
-import { DRILLS } from './lib/drills'
+import { LOADED_DRILLS } from './lib/drills'
 import { daily, earnings, yen } from './lib/earnings'
 import type { ListenLog } from './lib/listening'
 import { prefetchExplains } from './lib/explains'
@@ -31,7 +31,7 @@ export default function App() {
 
   // はじめて開いたとき（ドリルがまだない）は、届いたらすぐ読み込み直す
   useEffect(() => {
-    if (updateReady && DRILLS.length === 0) location.reload()
+    if (updateReady && LOADED_DRILLS.length === 0) location.reload()
   }, [updateReady])
 
   // GitHub との同期: 開いたとき・電波が戻ったとき・アプリを離れたとき
@@ -96,7 +96,7 @@ export default function App() {
           <SyncSettings />
           <GeminiSettings />
         </>
-      ) : DRILLS.length === 0 ? (
+      ) : LOADED_DRILLS.length === 0 ? (
         <div className="done">
           {sync ? (
             <p>ドリルを読み込んでいます…（しばらくしても出ないときは、設定タブで同期を確認してください）</p>
