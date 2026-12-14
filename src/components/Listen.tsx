@@ -159,7 +159,8 @@ export function Listen({ logs, setLogs }: { logs: ListenLog[]; setLogs: (f: (pre
     if (!current) return
     const picked = lv === 'image' ? [] : REASONS.map((r) => r.id).filter((r) => reasons.has(r))
     // 苦手ドリルで理由を選ばなかったときは、前の理由のまま（同じ苦手ドリルに残る）
-    const carry = lv !== 'image' && picked.length === 0 && !!current.prev && groupsOf(current.prev).length > 0
+    // 🎬 映像まで届いても聞き返していたら卒業ではないので、これも前の理由のまま
+    const carry = !(lv === 'image' && !replays) && picked.length === 0 && !!current.prev && groupsOf(current.prev).length > 0
     const why = carry ? groupsOf(current.prev!) : picked
     const words = wordsOf(current.text)
     // 隣り合った語は 1 つの表現にまとめる（sort + it + out → sort it out）

@@ -118,7 +118,13 @@ export const wordsOf = (text: string) =>
 /** 文ごとの最後の判定 */
 export function latest(logs: ListenLog[]): Map<string, ListenLog> {
   const map = new Map<string, ListenLog>()
-  for (const l of [...logs].sort((a, b) => a.at.localeCompare(b.at))) map.set(l.problemId, l)
+  for (const l of [...logs].sort((a, b) => a.at.localeCompare(b.at))) {
+    const prev = map.get(l.problemId)
+    // 卒業しなかったのに理由がない記録（🎬 映像まで届いたけれど聞き返した、など）は、前の理由のまま（同じ苦手ドリルに残る）
+    if (prev && !graduated(l) && !l.reasons?.length && prev.reasons?.length) {
+      map.set(l.problemId, { ...l, reasons: prev.reasons, ...(l.words?.length || !prev.words?.length ? {} : { words: prev.words }) })
+    } else map.set(l.problemId, l)
+  }
   return map
 }
 
