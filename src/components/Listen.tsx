@@ -271,7 +271,7 @@ export function Listen({ logs, setLogs }: { logs: ListenLog[]; setLogs: (f: (pre
         </select>
         {weakGroup && (
           <p className="muted small review-note">
-            {WEAKS.find((w) => w.id === weakGroup)!.note}聞き返さずに「🎬 映像」まで届けば卒業します。
+            {WEAKS.find((w) => w.id === weakGroup)!.note}何周目でもかまいません。その回で ▶ を1回聞いただけで「🎬 映像」まで浮かべば卒業です（もう一度聞くを押した回は、卒業になりません）。
           </p>
         )}
       </div>
