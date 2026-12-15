@@ -1,17 +1,16 @@
 import { useState } from 'react'
 import { GOAL, localDate } from '../lib/earnings'
-import { describe, graduated, latest, type ListenLog } from '../lib/listening'
+import { graduated, latest, type ListenLog } from '../lib/listening'
 
 const WEEK = ['日', '月', '火', '水', '木', '金', '土']
 
 /** 聞いた数で色の濃さを決める（0 / 少し / 目標達成 / 目標の 2 倍以上） */
 const levelOf = (n: number) => (n === 0 ? 0 : n < GOAL ? 1 : n < GOAL * 2 ? 2 : 3)
 
-/** 履歴タブ: がんばった日がひと目で分かるカレンダー。日をタップすると、その日に聞いた文 */
+/** 履歴タブ: がんばった日がひと目で分かるカレンダー（やる気を出すためのもの） */
 export function History({ logs }: { logs: ListenLog[] }) {
   const now = new Date()
   const [month, setMonth] = useState(() => new Date(now.getFullYear(), now.getMonth(), 1))
-  const [picked, setPicked] = useState<string | null>(null)
 
   const byDay = new Map<string, ListenLog[]>()
   for (const l of logs) {
@@ -32,7 +31,6 @@ export function History({ logs }: { logs: ListenLog[] }) {
   const today = localDate(now)
   const isThisMonth = y === now.getFullYear() && m === now.getMonth()
 
-  const dayLogs = picked ? [...(byDay.get(picked) ?? [])].sort((a, b) => a.at.localeCompare(b.at)) : []
 
   return (
     <section className="calendar-page">
@@ -76,15 +74,10 @@ export function History({ logs }: { logs: ListenLog[] }) {
           if (!d) return <span key={`e${i}`} />
           const n = byDay.get(d)?.length ?? 0
           return (
-            <button
-              key={d}
-              className={`cal-day lv${levelOf(n)}${d === today ? ' today' : ''}${d === picked ? ' picked' : ''}`}
-              onClick={() => setPicked(d === picked ? null : d)}
-              disabled={n === 0}
-            >
+            <div key={d} className={`cal-day lv${levelOf(n)}${d === today ? ' today' : ''}`}>
               <span className="cal-date">{Number(d.slice(8))}</span>
               {n > 0 && <span className="cal-n">{n}</span>}
-            </button>
+            </div>
           )
         })}
       </div>
@@ -92,27 +85,6 @@ export function History({ logs }: { logs: ListenLog[] }) {
         <span className="cal-key lv1" /> 少し　<span className="cal-key lv2" /> {GOAL}文以上　<span className="cal-key lv3" /> {GOAL * 2}文以上
       </p>
 
-      {picked && (
-        <>
-          <h3 className="section-title">
-            {Number(picked.slice(5, 7))}/{Number(picked.slice(8))} に聞いた文（{dayLogs.length}）
-          </h3>
-          <ul className="day-list small">
-            {dayLogs.map((l) => (
-              <li key={`${l.problemId}|${l.at}`}>
-                <p>{l.text}</p>
-                <p className="muted">{describe(l)}</p>
-                {l.explain && (
-                  <details className="explain-old">
-                    <summary className="small">🇬🇧 説明を読む</summary>
-                    <p className="explain-text">{l.explain}</p>
-                  </details>
-                )}
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
     </section>
   )
 }
