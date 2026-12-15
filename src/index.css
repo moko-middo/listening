@@ -1747,7 +1747,8 @@ button:disabled {
 .word-stage {
   border-bottom: 1px solid var(--border);
 }
-.word-stage summary {
+.word-stage summary,
+.word-stage .stage-summary {
   display: grid;
   grid-template-columns: 9.5em 2.2em 1fr;
   align-items: center;

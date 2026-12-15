@@ -1,11 +1,6 @@
 import { localDate } from '../lib/earnings'
 import { useVocab, type VocabWord } from '../lib/vocab'
 
-const md = (d: string) => {
-  const [, m, day] = d.split('-')
-  return `${Number(m)}/${Number(day)}`
-}
-
 /** 卒業した日（最後に届いた日） */
 const graduatedOn = (w: VocabWord) => w.reviews?.[w.reviews.length - 1] ?? ''
 
@@ -54,7 +49,6 @@ export function Words() {
   }))
   const max = Math.max(1, ...stages.map((s) => s.words.length))
   const week = weekOf(vocab.words, vocab.graduated, today)
-  const graduated = [...vocab.graduated].sort((a, b) => graduatedOn(b).localeCompare(graduatedOn(a)))
 
   return (
     <section className="words">
@@ -114,22 +108,13 @@ export function Words() {
             )}
           </details>
         ))}
-        <details className="word-stage graduated">
-          <summary>
+        <div className="word-stage graduated">
+          <div className="stage-summary">
             <span className="stage-label">🎓 卒業</span>
-            <span className="stage-count">{graduated.length}</span>
+            <span className="stage-count">{vocab.graduated.length}</span>
             <span className="stage-bar" />
-          </summary>
-          <ul className="word-list">
-            {graduated.map((w) => (
-              <li key={w.word}>
-                <strong>{w.word}</strong>
-                <span className="small">　{w.meaning}</span>
-                {graduatedOn(w) && <span className="muted small">　{md(graduatedOn(w))}</span>}
-              </li>
-            ))}
-          </ul>
-        </details>
+          </div>
+        </div>
       </div>
 
       <details className="word-rule">
