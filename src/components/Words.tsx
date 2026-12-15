@@ -1,4 +1,3 @@
-import { useState } from 'react'
 import { localDate } from '../lib/earnings'
 import { useVocab, type VocabWord } from '../lib/vocab'
 
@@ -6,12 +5,6 @@ const md = (d: string) => {
   const [, m, day] = d.split('-')
   return `${Number(m)}/${Number(day)}`
 }
-
-const SOURCES: Record<string, string> = { listening: '👂 聞き取り', phrase: '👂 聞き取り', memo: '📝 日常' }
-const sourceOf = (w: { source?: string }) => SOURCES[w.source ?? ''] ?? '📓 以前から'
-
-/** 5 回で卒業。●●○○○ */
-const dots = (n: number) => '●'.repeat(Math.min(n, 5)) + '○'.repeat(Math.max(0, 5 - n))
 
 /** いまどうなっているか（短く） */
 function statusOf(w: VocabWord, today: string) {
@@ -21,24 +14,135 @@ function statusOf(w: VocabWord, today: string) {
   return `📅 次は ${md(w.next_review)}`
 }
 
-/** 分析タブの単語: 毎朝のドリル作りで復習している単語の一覧（日常の単語を足す欄は設定タブ） */
+/** 卒業した日（最後に届いた日） */
+const graduatedOn = (w: VocabWord) => w.reviews?.[w.reviews.length - 1] ?? ''
+
+/** 段階（🌱 苦手ドリルで練習中 → ● 0〜4 個） */
+const STAGES: { id: string; label: string; note?: string; pick: (w: VocabWord) => boolean }[] = [
+  { id: 'learning', label: '🌱 苦手ドリルで練習中', pick: (w) => !!w.learning },
+  ...[0, 1, 2, 3, 4].map((c) => ({
+    id: String(c),
+    label: '●'.repeat(c) + '○'.repeat(5 - c),
+    note: c === 0 ? '歩き始め' : c === 4 ? 'あと1回で卒業' : undefined,
+    pick: (w: VocabWord) => !w.learning && w.review_count === c,
+  })),
+]
+
+/** この 7 日間の進み具合 */
+function weekOf(words: VocabWord[], graduated: VocabWord[], today: string) {
+  const d = new Date(`${today}T12:00:00`)
+  d.setDate(d.getDate() - 6)
+  const from = localDate(d)
+  const inWeek = (x?: string) => !!x && x >= from && x <= today
+  let ok = 0
+  let ng = 0
+  for (const w of [...words, ...graduated]) {
+    if (w.results) {
+      for (const r of w.results) if (inWeek(r.date)) r.ok ? ok++ : ng++
+    } else if (w.last_result && inWeek(graduatedOn(w))) {
+      // 結果を残す前の分は、前回の結果だけ
+      w.last_result === 'ok' ? ok++ : ng++
+    }
+  }
+  return {
+    added: [...words, ...graduated].filter((w) => inWeek(w.first_seen)).length,
+    ok,
+    ng,
+    graduated: graduated.filter((w) => inWeek(graduatedOn(w))).length,
+  }
+}
+
+/** 分析タブの単語: 覚えようとしている単語が、どの段階にどれだけあるか（日常の単語を足す欄は設定タブ） */
 export function Words() {
   const { vocab, state } = useVocab()
-  const [all, setAll] = useState(false)
   const today = localDate(new Date())
-
-
-  // 聞くのを待っている → 次に出る → 先の順
-  const list = [...vocab.words].sort(
-    (a, b) => Number(!!b.learning) - Number(!!a.learning) || Number(!!b.pending) - Number(!!a.pending) || a.next_review.localeCompare(b.next_review) || a.word.localeCompare(b.word),
-  )
-  const shown = all ? list : list.slice(0, 30)
+  const stages = STAGES.map((s) => ({
+    ...s,
+    words: vocab.words.filter(s.pick).sort((a, b) => a.next_review.localeCompare(b.next_review) || a.word.localeCompare(b.word)),
+  }))
+  const max = Math.max(1, ...stages.map((s) => s.words.length))
+  const week = weekOf(vocab.words, vocab.graduated, today)
+  const graduated = [...vocab.graduated].sort((a, b) => graduatedOn(b).localeCompare(graduatedOn(a)))
 
   return (
     <section className="words">
-      <h3 className="section-title">
-        📚 単語（復習中 {vocab.words.length}・卒業 {vocab.graduated.length}）
-      </h3>
+      <h3 className="section-title">📚 覚えようとしている単語 {vocab.words.length}語</h3>
+
+      {state === 'error' && vocab.words.length === 0 && (
+        <p className="muted small">単語リストを読めませんでした（設定タブで同期を確認してください）。</p>
+      )}
+      {state === 'loading' && vocab.words.length === 0 && <p className="muted small">読み込んでいます…</p>}
+
+      <div className="word-week">
+        <p className="small muted">この7日間</p>
+        <div className="word-week-grid">
+          <div>
+            <strong>🎓 {week.graduated}</strong>
+            <span className="small muted">語卒業</span>
+          </div>
+          <div>
+            <strong>● {week.ok}</strong>
+            <span className="small muted">回届いた</span>
+          </div>
+          <div>
+            <strong>↩️ {week.ng}</strong>
+            <span className="small muted">回やり直し</span>
+          </div>
+          <div>
+            <strong>🆕 {week.added}</strong>
+            <span className="small muted">語入った</span>
+          </div>
+        </div>
+      </div>
+
+      <div className="word-stages">
+        {stages.map((s) => (
+          <details key={s.id} className={`word-stage${s.id === '4' ? ' near' : ''}`}>
+            <summary>
+              <span className="stage-label">
+                {s.label}
+                {s.note && <span className="small muted"> {s.note}</span>}
+              </span>
+              <span className="stage-count">{s.words.length}</span>
+              <span className="stage-bar">
+                <span style={{ width: `${(s.words.length / max) * 100}%` }} />
+              </span>
+            </summary>
+            {s.words.length === 0 ? (
+              <p className="muted small">いまはありません</p>
+            ) : (
+              <ul className="word-list">
+                {s.words.map((w) => (
+                  <li key={w.word}>
+                    <strong>{w.word}</strong>
+                    <span className="small">　{w.meaning}</span>
+                    <p className="muted small">
+                      {statusOf(w, today)}
+                      {w.last_result === 'ng' && '・前回はやり直し'}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </details>
+        ))}
+        <details className="word-stage graduated">
+          <summary>
+            <span className="stage-label">🎓 卒業</span>
+            <span className="stage-count">{graduated.length}</span>
+            <span className="stage-bar" />
+          </summary>
+          <ul className="word-list">
+            {graduated.map((w) => (
+              <li key={w.word}>
+                <strong>{w.word}</strong>
+                <span className="small">　{w.meaning}</span>
+                {graduatedOn(w) && <span className="muted small">　{md(graduatedOn(w))}</span>}
+              </li>
+            ))}
+          </ul>
+        </details>
+      </div>
 
       <details className="word-rule">
         <summary className="small">📖 単語のルール</summary>
@@ -74,48 +178,6 @@ export function Words() {
           </ul>
         </div>
       </details>
-
-      {state === 'error' && vocab.words.length === 0 && (
-        <p className="muted small">単語リストを読めませんでした（設定タブで同期を確認してください）。</p>
-      )}
-      {state === 'loading' && vocab.words.length === 0 && <p className="muted small">読み込んでいます…</p>}
-
-      <ul className="word-list">
-        {shown.map((w) => (
-          <li key={w.word}>
-            <div className="word-row">
-              <strong>{w.word}</strong>
-              <span className="word-dots" aria-label={`${w.review_count}回届いた`}>
-                {dots(w.review_count)}
-              </span>
-            </div>
-            <p className="small">{w.meaning}</p>
-            <p className="muted small">
-              {sourceOf(w)}・{statusOf(w, today)}
-              {w.last_result === 'ng' && '・前回はやり直し'}
-            </p>
-          </li>
-        ))}
-      </ul>
-      {!all && list.length > shown.length && (
-        <button className="sub-btn" onClick={() => setAll(true)}>
-          もっと見る（あと {list.length - shown.length}）
-        </button>
-      )}
-
-      {vocab.graduated.length > 0 && (
-        <details className="word-graduated">
-          <summary className="small">🎓 卒業した単語（{vocab.graduated.length}）</summary>
-          <ul className="word-list">
-            {vocab.graduated.map((w) => (
-              <li key={w.word}>
-                <strong>{w.word}</strong>
-                <span className="muted small">　{w.meaning}</span>
-              </li>
-            ))}
-          </ul>
-        </details>
-      )}
     </section>
   )
 }

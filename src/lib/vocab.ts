@@ -20,6 +20,8 @@ export interface VocabWord {
   learning?: { problemId: string; since: string }
   /** 前回の結果（ok: 届いた / ng: やり直し） */
   last_result?: 'ok' | 'ng'
+  /** 復習の結果（聞いた日と、届いたか） */
+  results?: { date: string; ok: boolean }[]
 }
 
 export interface Vocab {
