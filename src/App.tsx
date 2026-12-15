@@ -73,7 +73,7 @@ export default function App() {
       )}
       <nav className="tabs">
         <button className={tab === 'listen' ? 'active' : ''} onClick={() => setTab('listen')}>
-          聞く
+          練習
         </button>
         <button className={tab === 'memos' ? 'active' : ''} onClick={() => setTab('memos')}>
           分析
