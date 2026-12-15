@@ -42,8 +42,8 @@ export function History({ logs }: { logs: ListenLog[] }) {
           <span className="small muted">文聞いた</span>
         </div>
         <div>
-          <strong>{byDay.size}</strong>
-          <span className="small muted">日聞いた</span>
+          <strong>{logs.length ? Math.round((logs.filter(graduated).length / logs.length) * 100) : 0}%</strong>
+          <span className="small muted">一発で🎬</span>
         </div>
         <div>
           <strong>🎬 {done}</strong>
