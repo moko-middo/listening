@@ -23,3 +23,5 @@ const heard = (() => {
  * 聞き終わったドリルは英作文アプリへ（次に開いたときから出ない）
  */
 export const DRILLS: Drill[] = LOADED_DRILLS.filter((d) => d.problems.some((p) => !heard.has(p.id)))
+/** 聞き終わったドリル（新しいものから）。毎朝のドリル作りで消えるまで、✅ として出す（達成感のため。選べない） */
+export const DONE_DRILLS: Drill[] = LOADED_DRILLS.filter((d) => d.problems.every((p) => heard.has(p.id)))

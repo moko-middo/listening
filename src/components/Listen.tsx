@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { DRILLS } from '../lib/drills'
+import { DONE_DRILLS, DRILLS } from '../lib/drills'
 import { useLocalStorage } from '../hooks/useLocalStorage'
 import {
   describe,
@@ -261,6 +261,11 @@ export function Listen({ logs, setLogs }: { logs: ListenLog[]; setLogs: (f: (pre
           {DRILLS.map((d) => (
             <option key={d.name} value={d.label}>
               {d.label}（残り{remaining(d.label)}）
+            </option>
+          ))}
+          {DONE_DRILLS.map((d) => (
+            <option key={d.name} value={`done:${d.name}`} disabled>
+              ✅ {d.label}（完了）
             </option>
           ))}
           {WEAKS.map((w) => (
