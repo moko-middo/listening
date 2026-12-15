@@ -1,89 +1,36 @@
-import { localDate } from '../lib/earnings'
 import { useVocab, type VocabWord } from '../lib/vocab'
 
-/** 卒業した日（最後に届いた日） */
-const graduatedOn = (w: VocabWord) => w.reviews?.[w.reviews.length - 1] ?? ''
-
 /** 段階（植物が育つように。🫘 苦手ドリルで練習中 → 🌱〜🌸 毎朝のドリルで 0〜4 回クリア → 🎓 卒業） */
-const GROW = ['🌱 ドリルに登場', '🌿 1回クリア', '🪴 2回クリア', '🌳 3回クリア', '🌸 あと1回で卒業']
-const STAGES: { id: string; label: string; pick: (w: VocabWord) => boolean }[] = [
-  { id: 'learning', label: '🫘 苦手ドリルで練習中', pick: (w) => !!w.learning },
-  ...GROW.map((label, c) => ({ id: String(c), label, pick: (w: VocabWord) => !w.learning && w.review_count === c })),
+const GROW: [string, string][] = [['🌱', 'ドリルに登場'], ['🌿', '1回クリア'], ['🪴', '2回クリア'], ['🌳', '3回クリア'], ['🌸', 'あと1回で卒業']]
+const STAGES: { id: string; icon: string; label: string; pick: (w: VocabWord) => boolean }[] = [
+  { id: 'learning', icon: '🫘', label: '苦手ドリルで練習中', pick: (w) => !!w.learning },
+  ...GROW.map(([icon, label], c) => ({ id: String(c), icon, label, pick: (w: VocabWord) => !w.learning && w.review_count === c })),
 ]
-
-/** この 7 日間の進み具合 */
-function weekOf(words: VocabWord[], graduated: VocabWord[], today: string) {
-  const d = new Date(`${today}T12:00:00`)
-  d.setDate(d.getDate() - 6)
-  const from = localDate(d)
-  const inWeek = (x?: string) => !!x && x >= from && x <= today
-  let ok = 0
-  let ng = 0
-  for (const w of [...words, ...graduated]) {
-    if (w.results) {
-      for (const r of w.results) if (inWeek(r.date)) r.ok ? ok++ : ng++
-    } else if (w.last_result && inWeek(graduatedOn(w))) {
-      // 結果を残す前の分は、前回の結果だけ
-      w.last_result === 'ok' ? ok++ : ng++
-    }
-  }
-  return {
-    added: [...words, ...graduated].filter((w) => inWeek(w.first_seen)).length,
-    ok,
-    ng,
-    graduated: graduated.filter((w) => inWeek(graduatedOn(w))).length,
-  }
-}
 
 /** 分析タブの単語: 覚えようとしている単語が、どの段階にどれだけあるか（日常の単語を足す欄は設定タブ） */
 export function Words() {
   const { vocab, state } = useVocab()
-  const today = localDate(new Date())
   const stages = STAGES.map((s) => ({
     ...s,
     words: vocab.words.filter(s.pick).sort((a, b) => a.next_review.localeCompare(b.next_review) || a.word.localeCompare(b.word)),
   }))
   const max = Math.max(1, ...stages.map((s) => s.words.length))
-  const week = weekOf(vocab.words, vocab.graduated, today)
 
   return (
     <section className="words">
-      <h3 className="section-title">📚 覚えようとしている単語 {vocab.words.length}語</h3>
+      <h3 className="section-title">📚 単語</h3>
 
       {state === 'error' && vocab.words.length === 0 && (
         <p className="muted small">単語リストを読めませんでした（設定タブで同期を確認してください）。</p>
       )}
       {state === 'loading' && vocab.words.length === 0 && <p className="muted small">読み込んでいます…</p>}
 
-      <div className="word-week">
-        <p className="small muted">この7日間</p>
-        <div className="word-week-grid">
-          <div>
-            <strong>🎓 {week.graduated}</strong>
-            <span className="small muted">語卒業</span>
-          </div>
-          <div>
-            <strong>✅ {week.ok}</strong>
-            <span className="small muted">回届いた</span>
-          </div>
-          <div>
-            <strong>↩️ {week.ng}</strong>
-            <span className="small muted">回やり直し</span>
-          </div>
-          <div>
-            <strong>🆕 {week.added}</strong>
-            <span className="small muted">語入った</span>
-          </div>
-        </div>
-      </div>
-
       <div className="word-stages">
         {stages.map((s) => (
           <details key={s.id} className={`word-stage${s.id === '4' ? ' near' : ''}`}>
             <summary>
-              <span className="stage-label">
-                {s.label}
-              </span>
+              <span className="stage-icon">{s.icon}</span>
+              <span className="stage-label">{s.label}</span>
               <span className="stage-count">{s.words.length}</span>
               <span className="stage-bar">
                 <span style={{ width: `${(s.words.length / max) * 100}%` }} />
@@ -105,7 +52,8 @@ export function Words() {
         ))}
         <div className="word-stage graduated">
           <div className="stage-summary">
-            <span className="stage-label">🎓 卒業</span>
+            <span className="stage-icon">🎓</span>
+            <span className="stage-label">卒業</span>
             <span className="stage-count">{vocab.graduated.length}</span>
             <span className="stage-bar" />
           </div>

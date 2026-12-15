@@ -1750,7 +1750,7 @@ button:disabled {
 .word-stage summary,
 .word-stage .stage-summary {
   display: grid;
-  grid-template-columns: 9.5em 2.2em 1fr;
+  grid-template-columns: 1.6em 8.5em 2.2em 1fr;
   align-items: center;
   gap: 8px;
   padding: 10px 0;
@@ -1759,6 +1759,9 @@ button:disabled {
 }
 .word-stage summary::-webkit-details-marker {
   display: none;
+}
+.stage-icon {
+  text-align: center;
 }
 .stage-label {
   white-space: nowrap;
@@ -1780,11 +1783,14 @@ button:disabled {
   background: var(--primary);
   border-radius: 5px;
 }
+.word-stage summary,
+.word-stage .stage-summary {
+  padding-left: 6px;
+  padding-right: 6px;
+}
 .word-stage.near summary {
   background: color-mix(in srgb, var(--primary) 10%, transparent);
   border-radius: 8px;
-  padding-left: 6px;
-  padding-right: 6px;
 }
 .word-stage.graduated .stage-bar {
   background: none;
