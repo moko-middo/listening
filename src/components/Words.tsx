@@ -6,14 +6,6 @@ const md = (d: string) => {
   return `${Number(m)}/${Number(day)}`
 }
 
-/** いまどうなっているか（短く） */
-function statusOf(w: VocabWord, today: string) {
-  if (w.learning) return '📕 苦手ドリルで練習中（文が卒業したら、翌日から毎朝のドリルに出ます）'
-  if (w.pending) return `🎧 ${md(w.pending.date)} のドリルに出しました（聞くのを待っています）`
-  if (w.next_review <= today) return '📅 次のドリルに出ます'
-  return `📅 次は ${md(w.next_review)}`
-}
-
 /** 卒業した日（最後に届いた日） */
 const graduatedOn = (w: VocabWord) => w.reviews?.[w.reviews.length - 1] ?? ''
 
@@ -116,10 +108,6 @@ export function Words() {
                   <li key={w.word}>
                     <strong>{w.word}</strong>
                     <span className="small">　{w.meaning}</span>
-                    <p className="muted small">
-                      {statusOf(w, today)}
-                      {w.last_result === 'ng' && '・前回はやり直し'}
-                    </p>
                   </li>
                 ))}
               </ul>
