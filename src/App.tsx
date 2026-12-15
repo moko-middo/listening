@@ -5,7 +5,8 @@ import { GeminiSettings } from './components/GeminiSettings'
 import { History } from './components/History'
 import { Listen } from './components/Listen'
 import { SyncSettings, useSyncConfig } from './components/SyncSettings'
-import { Words } from './components/Words'
+import { Analysis } from './components/Analysis'
+import { WordAdd } from './components/WordAdd'
 import { useLocalStorage } from './hooks/useLocalStorage'
 import { useNewVersion } from './hooks/useNewVersion'
 import { LOADED_DRILLS } from './lib/drills'
@@ -75,7 +76,7 @@ export default function App() {
           聞く
         </button>
         <button className={tab === 'memos' ? 'active' : ''} onClick={() => setTab('memos')}>
-          単語
+          分析
         </button>
         <button className={tab === 'history' ? 'active' : ''} onClick={() => setTab('history')}>
           履歴
@@ -88,13 +89,14 @@ export default function App() {
       {tab === 'rewards' ? (
         <Earnings days={days} onBack={() => setTab('listen')} />
       ) : tab === 'memos' ? (
-        <Words />
+        <Analysis logs={logs} />
       ) : tab === 'history' ? (
         <History logs={logs} />
       ) : tab === 'settings' ? (
         <>
           <SyncSettings />
           <GeminiSettings />
+          <WordAdd />
         </>
       ) : LOADED_DRILLS.length === 0 ? (
         <div className="done">

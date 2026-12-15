@@ -1,8 +1,5 @@
 import { useState } from 'react'
-import { useLocalStorage } from '../hooks/useLocalStorage'
 import { localDate } from '../lib/earnings'
-import { newId, type WordMemo } from '../lib/listening'
-import { scheduleSync, WORDS } from '../lib/sync'
 import { useVocab, type VocabWord } from '../lib/vocab'
 
 const md = (d: string) => {
@@ -24,32 +21,13 @@ function statusOf(w: VocabWord, today: string) {
   return `📅 次は ${md(w.next_review)}`
 }
 
-/** 単語タブ: 毎朝のドリル作りで復習している単語の一覧と、日常で出会った単語を足す欄 */
+/** 分析タブの単語: 毎朝のドリル作りで復習している単語の一覧（日常の単語を足す欄は設定タブ） */
 export function Words() {
   const { vocab, state } = useVocab()
-  const [memos, setMemos] = useLocalStorage<WordMemo[]>(WORDS, [])
-  const [word, setWord] = useState('')
-  const [context, setContext] = useState('')
   const [all, setAll] = useState(false)
   const today = localDate(new Date())
 
-  const add = () => {
-    const w = word.trim()
-    if (!w) return
-    setMemos((prev) =>
-      prev.some((m) => m.word.toLowerCase() === w.toLowerCase())
-        ? prev
-        : [...prev, { id: newId(), word: w, at: new Date().toISOString(), source: 'memo', ...(context.trim() ? { context: context.trim() } : {}) }],
-    )
-    scheduleSync()
-    setWord('')
-    setContext('')
-  }
 
-  // まだ単語リストに入っていないメモ（翌朝のドリル作りで入る）
-  const processed = new Set(vocab.processed)
-  const known = new Set([...vocab.words, ...vocab.graduated].map((w) => w.word.toLowerCase()))
-  const fresh = [...memos].reverse().filter((m) => !processed.has(m.id) && !known.has(m.word.toLowerCase()))
   // 聞くのを待っている → 次に出る → 先の順
   const list = [...vocab.words].sort(
     (a, b) => Number(!!b.learning) - Number(!!a.learning) || Number(!!b.pending) - Number(!!a.pending) || a.next_review.localeCompare(b.next_review) || a.word.localeCompare(b.word),
@@ -73,7 +51,7 @@ export function Words() {
               聞き取りで <strong>📕 覚える</strong> を選んでタップした単語：その文が「📕 覚える苦手」に入ります。同じ文を聞いて、意味と音をセットで覚えます。
               何周目でも、その回で ▶ を1回聞いただけで 🎬 映像まで浮かんだら（文の卒業）、<strong>その翌日</strong>から毎朝のドリルに出ます
             </li>
-            <li>この画面で足した日常の単語：翌朝、単語リストに入り、そのまま毎朝のドリルに出ます</li>
+            <li>設定タブで足した日常の単語：翌朝、単語リストに入り、そのまま毎朝のドリルに出ます</li>
           </ul>
           <p>
             <strong>② 毎朝のドリルでの復習</strong>
@@ -96,43 +74,6 @@ export function Words() {
           </ul>
         </div>
       </details>
-
-      <div className="memo-form">
-        <input value={word} onChange={(e) => setWord(e.target.value)} placeholder="日常で出会った単語・表現（例: ballpark figure）" />
-        <input value={context} onChange={(e) => setContext(e.target.value)} placeholder="どこで出会ったか・メモ（なくてもOK）" />
-        <button className="primary-btn" onClick={add} disabled={!word.trim()}>
-          足す
-        </button>
-      </div>
-
-      {fresh.length > 0 && (
-        <>
-          <h3 className="section-title small-title">🆕 明日、単語リストに入る（{fresh.length}）</h3>
-          <ul className="word-list">
-            {fresh.map((m) => (
-              <li key={m.id}>
-                <div className="word-row">
-                  <strong>{m.word}</strong>
-                  <button
-                    className="chip-x"
-                    aria-label="消す"
-                    onClick={() => {
-                      setMemos((prev) => prev.filter((x) => x.id !== m.id))
-                      scheduleSync()
-                    }}
-                  >
-                    ✕
-                  </button>
-                </div>
-                <p className="muted small">
-                  {m.source === 'memo' ? '📝 日常' : m.problemId ? '👂 聞き取り（📕 覚える苦手で文が卒業したら、ドリルに出ます）' : '👂 聞き取り'}
-                  {m.context ? `・${m.context}` : ''}
-                </p>
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
 
       {state === 'error' && vocab.words.length === 0 && (
         <p className="muted small">単語リストを読めませんでした（設定タブで同期を確認してください）。</p>

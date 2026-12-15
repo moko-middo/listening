@@ -1688,3 +1688,33 @@ button:disabled {
 .word-rule p {
   margin: 8px 0 2px;
 }
+
+/* 分析タブ: 引っかかる音のくせ */
+.sound {
+  margin-bottom: 24px;
+}
+.sound-summary {
+  background: var(--primary-soft);
+  border-radius: 10px;
+  padding: 10px 12px;
+  margin: 8px 0;
+}
+.sound-list {
+  padding-left: 1.2em;
+  margin: 8px 0;
+}
+.sound-list > li {
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+}
+.sound-examples {
+  list-style: none;
+  padding: 0;
+  margin: 4px 0;
+}
+.sound-examples li {
+  margin: 2px 0;
+}
+.sound-tip {
+  margin: 4px 0 0;
+}

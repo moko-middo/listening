@@ -23,7 +23,7 @@ import { scheduleSync, WORDS } from '../lib/sync'
 /** 苦手ドリル（あとでどうなおすかの 3 つに分ける） */
 const WEAKS: { id: Reason; label: string; note: string }[] = [
   { id: 'memorize', label: '📕 覚える苦手', note: '同じ文で意味と音を覚えます。卒業したら、タップした単語が翌日から毎朝のドリルに出てきます。' },
-  { id: 'habit', label: '🔁 慣れる苦手', note: '聞き直すたびに少しずつ速くなります（1.3× まで）。' },
+  { id: 'habit', label: '🔁 慣れる苦手', note: '同じ文を何度も聞いて、耳を慣らします。' },
   { id: 'learn', label: '🇬🇧 知る苦手', note: '文字を見ると、引っかかった語の背景を Gemini が説明します。読んでからもう一度聞きましょう。' },
 ]
 /** 苦手の文が 3 つのどれに入るか（理由を選ばなかった文は 🔁 慣れる） */
@@ -39,19 +39,8 @@ interface Item {
   note?: string
   /** 聞き取り苦手の復習のときは、前回の判定 */
   prev?: ListenLog
-  /** 🔁 慣れる で何回聞き直したか（そのぶん速くする） */
-  tries?: number
 }
 
-/** 🔁 慣れる を初めて選んでから、その文を何回聞いたか */
-const triesOf = (logs: ListenLog[], id: string) => {
-  const mine = logs.filter((x) => x.problemId === id).sort((a, b) => a.at.localeCompare(b.at))
-  const first = mine.findIndex((x) => groupsOf(x).includes('habit'))
-  return first < 0 ? 0 : mine.length - first
-}
-
-/** 🔁 慣れる の文は、くり返すたびに 0.1 ずつ速くする（1.3× まで） */
-const autoRateOf = (item?: Item) => (item?.tries ? Math.min(1.3, Math.round((1 + 0.1 * item.tries) * 10) / 10) : 0)
 
 /** 聞くタブ: ドリルの英文を 1 文ずつ聞いて、どこまで届いたかを自分で記録する */
 export function Listen({ logs, setLogs }: { logs: ListenLog[]; setLogs: (f: (prev: ListenLog[]) => ListenLog[]) => void }) {
@@ -109,7 +98,6 @@ export function Listen({ logs, setLogs }: { logs: ListenLog[]; setLogs: (f: (pre
           ja: l.ja,
           tag: l.tag,
           prev: l,
-          tries: triesOf(logs, l.problemId),
         }))
       : (DRILLS.find((d) => d.label === filter)?.problems ?? [])
           .filter((p) => !last.has(p.id))
@@ -118,8 +106,8 @@ export function Listen({ logs, setLogs }: { logs: ListenLog[]; setLogs: (f: (pre
   // 聞き取り苦手をひと回りしたら、もう一周
   if (isWeak && pending.length === 0 && queue.length > 0) pending = queue
   const current = pending[0]
-  const autoRate = autoRateOf(current)
-  const playRate = Math.max(rate, autoRate)
+  // 速さは自分で選んだものだけ（この端末に保存して、次に変えるまでそのまま）
+  const playRate = rate
 
   const play = () => {
     if (!current) return
@@ -306,7 +294,6 @@ export function Listen({ logs, setLogs }: { logs: ListenLog[]; setLogs: (f: (pre
               前回：{describe(current.prev)}
             </p>
           )}
-          {autoRate > rate && phase === 'listen' && <p className="small auto-rate">🔁 慣れる：今回は {playRate}× で聞きます</p>}
 
           {phase === 'listen' ? (
             <button className="primary-btn next" onClick={() => setPhase('reveal')}>
