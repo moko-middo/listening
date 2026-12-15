@@ -4,15 +4,11 @@ import { useVocab, type VocabWord } from '../lib/vocab'
 /** 卒業した日（最後に届いた日） */
 const graduatedOn = (w: VocabWord) => w.reviews?.[w.reviews.length - 1] ?? ''
 
-/** 段階（🌱 苦手ドリルで練習中 → ● 0〜4 個） */
-const STAGES: { id: string; label: string; note?: string; pick: (w: VocabWord) => boolean }[] = [
-  { id: 'learning', label: '🌱 苦手ドリルで練習中', pick: (w) => !!w.learning },
-  ...[0, 1, 2, 3, 4].map((c) => ({
-    id: String(c),
-    label: '●'.repeat(c) + '○'.repeat(5 - c),
-    note: c === 0 ? '歩き始め' : c === 4 ? 'あと1回で卒業' : undefined,
-    pick: (w: VocabWord) => !w.learning && w.review_count === c,
-  })),
+/** 段階（植物が育つように。🫘 苦手ドリルで練習中 → 🌱〜🌸 毎朝のドリルで 0〜4 回クリア → 🎓 卒業） */
+const GROW = ['🌱 ドリルに登場', '🌿 1回クリア', '🪴 2回クリア', '🌳 3回クリア', '🌸 あと1回で卒業']
+const STAGES: { id: string; label: string; pick: (w: VocabWord) => boolean }[] = [
+  { id: 'learning', label: '🫘 苦手ドリルで練習中', pick: (w) => !!w.learning },
+  ...GROW.map((label, c) => ({ id: String(c), label, pick: (w: VocabWord) => !w.learning && w.review_count === c })),
 ]
 
 /** この 7 日間の進み具合 */
@@ -67,7 +63,7 @@ export function Words() {
             <span className="small muted">語卒業</span>
           </div>
           <div>
-            <strong>● {week.ok}</strong>
+            <strong>✅ {week.ok}</strong>
             <span className="small muted">回届いた</span>
           </div>
           <div>
@@ -87,7 +83,6 @@ export function Words() {
             <summary>
               <span className="stage-label">
                 {s.label}
-                {s.note && <span className="small muted"> {s.note}</span>}
               </span>
               <span className="stage-count">{s.words.length}</span>
               <span className="stage-bar">
@@ -125,7 +120,7 @@ export function Words() {
           </p>
           <ul>
             <li>
-              聞き取りで <strong>📕 覚える</strong> を選んでタップした単語：その文が「📕 覚える苦手」に入ります。同じ文を聞いて、意味と音をセットで覚えます。
+              聞き取りで <strong>📕 覚える</strong> を選んでタップした単語：その文が「📕 覚える苦手」に入ります（🫘 苦手ドリルで練習中）。同じ文を聞いて、意味と音をセットで覚えます。
               何周目でも、その回で ▶ を1回聞いただけで 🎬 映像まで浮かんだら（文の卒業）、<strong>その翌日</strong>から毎朝のドリルに出ます
             </li>
             <li>設定タブで足した日常の単語：翌朝、単語リストに入り、そのまま毎朝のドリルに出ます</li>
@@ -136,10 +131,10 @@ export function Words() {
           <ul>
             <li>毎朝 6:10 に、復習日が来た単語を 1 語 1 文の<strong>新しい文</strong>にしてドリルに入れます（残りは新しい単語の文）</li>
             <li>
-              その文を<strong>初めて聞いたとき</strong>、聞き返さずに 🎬 映像まで届いたら ● が 1 つ増えます。次の復習は 1 → 3 → 7 → 14 → 30 日後（聞いた日から数えます）
+              その文を<strong>初めて聞いたとき</strong>、聞き返さずに 🎬 映像まで届いたら 1 段階育ちます（🌱 → 🌿 → 🪴 → 🌳 → 🌸）。次の復習は 1 → 3 → 7 → 14 → 30 日後（聞いた日から数えます）
             </li>
-            <li>届かなかったら ● は 0 に戻って、翌日からやり直し</li>
-            <li>● が 5 つたまったら、単語も卒業</li>
+            <li>届かなかったら 🌱 に戻って、翌日からやり直し</li>
+            <li>🌸 からもう 1 回届いたら、単語も卒業 🎓</li>
           </ul>
           <p>
             <strong>③ ドリルの数</strong>
