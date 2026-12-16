@@ -73,7 +73,8 @@ export function Listen({ logs, setLogs }: { logs: ListenLog[]; setLogs: (f: (pre
   const [picks, setPicks] = useState<Set<number>>(new Set())
   const pickMode: Reason | null = [...reasons][0] ?? null
   const [replays, setReplays] = useState(0) // 文字を見る前に聞き返した回数
-  // 自動では鳴らさない。文ごとに ▶ を押して聞く
+  // 開いたときは鳴らさない。一度 ▶ を押して始めたら、次の文からは自動で読み上げる
+  const started = useRef(false)
   const [heard, setHeard] = useState(false) // この文をもう聞いたか（最初の 1 回は聞き返しに数えない）
   const [count, setCount] = useState(0) // 何文目か（同じ文がもう一度出たときも読み上げ直すため）
   // 🇬🇧 知る の説明
@@ -113,10 +114,11 @@ export function Listen({ logs, setLogs }: { logs: ListenLog[]; setLogs: (f: (pre
     if (!current) return
     if (phase === 'listen' && heard) setReplays((n) => n + 1)
     setHeard(true)
+    started.current = true
     speak(current.text, { rate: playRate })
   }
 
-  // 新しい文になったら、最初の状態に戻す（読み上げは ▶ を押したときだけ）
+  // 新しい文になったら、最初の状態に戻す（始めたあとなら、そのまま読み上げる）
   useEffect(() => {
     setPhase('listen')
     setLevel(null)
@@ -127,6 +129,10 @@ export function Listen({ logs, setLogs }: { logs: ListenLog[]; setLogs: (f: (pre
     setExplainText('')
     setExplainState('idle')
     stopSpeaking()
+    if (started.current && current) {
+      setHeard(true) // 自動の 1 回目は、聞き返しに数えない
+      speak(current.text, { rate: playRate })
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [current?.id, count])
 
