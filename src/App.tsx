@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
-import { DailyBar } from './components/DailyBar'
+import { Confetti } from './components/Confetti'
+import { GoalBar } from './components/GoalBar'
 import { Earnings } from './components/Earnings'
 import { GeminiSettings } from './components/GeminiSettings'
 import { History } from './components/History'
@@ -8,9 +9,10 @@ import { SyncSettings, useSyncConfig } from './components/SyncSettings'
 import { Analysis } from './components/Analysis'
 import { WordAdd } from './components/WordAdd'
 import { useLocalStorage } from './hooks/useLocalStorage'
+import { useGoalCelebration } from './hooks/useGoalCelebration'
 import { useNewVersion } from './hooks/useNewVersion'
 import { LOADED_DRILLS } from './lib/drills'
-import { daily, earnings, yen } from './lib/earnings'
+import { daily, earnings, GOAL, localDate, yen } from './lib/earnings'
 import type { ListenLog } from './lib/listening'
 import { prefetchExplains } from './lib/explains'
 import { LOGS, syncNow } from './lib/sync'
@@ -27,6 +29,9 @@ export default function App() {
   }, [logs])
   const earned = days.reduce((s, d) => s + d.total, 0)
   const today = daily(logs)
+  const [sound, setSound] = useLocalStorage('listening.sound', true)
+  const celebrate = useGoalCelebration(today.today, GOAL, sound)
+  const todayEarned = days.find((d) => d.date === localDate(new Date()))?.total ?? 0
   const sync = useSyncConfig()
   const updateReady = useNewVersion()
 
@@ -59,8 +64,14 @@ export default function App() {
             💰 {yen(earned)}
           </button>
         </div>
-        <DailyBar daily={today} />
+        <GoalBar goal={{ ...today, goal: GOAL }} unit="文" sound={sound} onToggleSound={() => setSound(!sound)} />
       </header>
+      {celebrate && (
+        <Confetti
+          title="🎉 今日の目標達成！"
+          lines={[{ text: `🔥 ${today.streak}日連続` }, { text: `💰 今日 +${yen(todayEarned)}`, earned: true }]}
+        />
+      )}
       {updateReady && (
         <button className="update-banner" onClick={() => location.reload()}>
           ✨ 新しいドリルが届きました。タップして更新
