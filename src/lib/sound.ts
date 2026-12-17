@@ -39,7 +39,7 @@ export interface SoundItem {
 export function soundItems(logs: ListenLog[], all = false): SoundItem[] {
   const map = new Map<string, SoundItem>()
   for (const l of [...logs].sort((a, b) => b.at.localeCompare(a.at))) {
-    if (!groupsOf(l).includes('habit')) continue
+    if (!groupsOf(l).some((g) => g === 'habit' || g === 'pron')) continue
     const words = l.words ?? []
     const key = `${l.problemId}|${words.join(',').toLowerCase()}`
     if (!map.has(key)) map.set(key, { key, at: l.at, sentence: l.text, words })

@@ -21,13 +21,15 @@ import { speak, stopSpeaking } from '../lib/speech'
 import { whenQuiet } from '../lib/celebrate'
 import { scheduleSync, WORDS } from '../lib/sync'
 
-/** 苦手ドリル（あとでどうなおすかの 3 つに分ける） */
+/** 苦手ドリル（何で引っかかったかで分ける） */
 const WEAKS: { id: Reason; label: string; note: string }[] = [
   { id: 'memorize', label: '📕 覚える苦手', note: '同じ文で意味と音を覚えます。卒業したら、タップした単語が翌日から毎朝のドリルに出てきます。' },
+  { id: 'confuse', label: '🔀 まぎらわしい苦手', note: '似た単語とまちがえた文です。同じ文を聞いて、正しい語で浮かぶようにします。' },
   { id: 'habit', label: '🔁 慣れる苦手', note: '同じ文を何度も聞いて、耳を慣らします。' },
+  { id: 'pron', label: '🗣 発音苦手', note: 'イギリス特有の発音で聞き取れなかった文です。同じ文を聞いて、その音に耳を慣らします。' },
   { id: 'learn', label: '🇬🇧 知る苦手', note: '文字を見ると、引っかかった語の背景を Gemini が説明します。読んでからもう一度聞きましょう。' },
 ]
-/** 苦手の文が 3 つのどれに入るか（理由を選ばなかった文は 🔁 慣れる） */
+/** 苦手の文がどれに入るか（理由を選ばなかった文は 🔁 慣れる） */
 const weakGroupOf = (l: ListenLog): Reason => groupsOf(l)[0] ?? 'habit'
 const RATES = [1, 1.1, 1.2, 1.3]
 const FILTER_KEY = 'listening.filter' // 前回聞いていたドリル
@@ -63,7 +65,7 @@ export function Listen({ logs, setLogs }: { logs: ListenLog[]; setLogs: (f: (pre
       // 読めなければ前回なし
     }
     if (left(saved) || weakIn(saved)) return saved
-    return DRILLS.find((d) => left(d.label))?.label ?? WEAKS.find((w) => weakIn(w.label))?.label ?? DRILLS[0]?.label ?? WEAKS[1].label
+    return DRILLS.find((d) => left(d.label))?.label ?? WEAKS.find((w) => weakIn(w.label))?.label ?? DRILLS[0]?.label ?? WEAKS.find((w) => w.id === 'habit')!.label
   })
   // この回にもう出した文（聞き取り苦手は、判定が ok になるまで残るので、ひと回りずつ出す）
   const [seen, setSeen] = useState<Set<string>>(new Set())
@@ -388,7 +390,7 @@ export function Listen({ logs, setLogs }: { logs: ListenLog[]; setLogs: (f: (pre
                     ))}
                   </div>
                   <details className="reason-help">
-                    <summary>？ 3つの選び方と、あとでどう復習するか</summary>
+                    <summary>？ 選び方と、あとでどう復習するか</summary>
                     {REASONS.map((r) => (
                       <div key={r.id}>
                         <p>
@@ -401,7 +403,9 @@ export function Listen({ logs, setLogs }: { logs: ListenLog[]; setLogs: (f: (pre
                   {pickMode === 'memorize' && (
                     <p className="listen-pick-note">📕 知らなかった単語を上の英文でタップ（続けて選ぶと 1 つの表現になります。単語メモに入ります）</p>
                   )}
+                  {pickMode === 'confuse' && <p className="listen-pick-note">🔀 似た単語とまちがえた語を上の英文でタップ（いくつでも。単語メモには入りません）</p>}
                   {pickMode === 'habit' && <p className="listen-pick-note">🔁 引っかかったところを上の英文でタップ（なくてもOK。単語メモには入りません）</p>}
+                  {pickMode === 'pron' && <p className="listen-pick-note">🗣 発音で聞き取れなかった語を上の英文でタップ（いくつでも。単語メモには入りません）</p>}
                   {pickMode === 'learn' && (
                     <p className="listen-pick-note">🇬🇧 イメージが浮かばなかった語を上の英文でタップ（いくつでも）。「🇬🇧 知る苦手」で復習するときに Gemini が説明します</p>
                   )}
