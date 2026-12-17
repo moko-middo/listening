@@ -18,6 +18,7 @@ import {
 } from '../lib/listening'
 import { cachedExplain, EXPLAINS, getExplain, type Explain } from '../lib/explains'
 import { speak, stopSpeaking } from '../lib/speech'
+import { whenQuiet } from '../lib/celebrate'
 import { scheduleSync, WORDS } from '../lib/sync'
 
 /** 苦手ドリル（あとでどうなおすかの 3 つに分ける） */
@@ -75,6 +76,7 @@ export function Listen({ logs, setLogs }: { logs: ListenLog[]; setLogs: (f: (pre
   const [replays, setReplays] = useState(0) // 文字を見る前に聞き返した回数
   // 開いたときは鳴らさない。一度 ▶ を押して始めたら、次の文からは自動で読み上げる
   const started = useRef(false)
+  const cancelAuto = useRef<() => void>(() => {})
   const [heard, setHeard] = useState(false) // この文をもう聞いたか（最初の 1 回は聞き返しに数えない）
   const [count, setCount] = useState(0) // 何文目か（同じ文がもう一度出たときも読み上げ直すため）
   // 🇬🇧 知る の説明
@@ -115,6 +117,7 @@ export function Listen({ logs, setLogs }: { logs: ListenLog[]; setLogs: (f: (pre
     if (phase === 'listen' && heard) setReplays((n) => n + 1)
     setHeard(true)
     started.current = true
+    cancelAuto.current()
     speak(current.text, { rate: playRate })
   }
 
@@ -131,7 +134,10 @@ export function Listen({ logs, setLogs }: { logs: ListenLog[]; setLogs: (f: (pre
     stopSpeaking()
     if (started.current && current) {
       setHeard(true) // 自動の 1 回目は、聞き返しに数えない
-      speak(current.text, { rate: playRate })
+      // 目標達成のファンファーレが鳴るときは、鳴り終わってから読み上げる
+      const text = current.text
+      cancelAuto.current = whenQuiet(() => speak(text, { rate: playRate }))
+      return () => cancelAuto.current()
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [current?.id, count])

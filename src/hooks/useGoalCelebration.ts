@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { goalFeedback } from '../lib/celebrate'
+import { goalFeedback, holdForFanfare } from '../lib/celebrate'
 
 /** 今日の数が目標にちょうど届いたら、振動・効果音を出して、紙吹雪を少しのあいだ出す（開いたときは出さない） */
 export function useGoalCelebration(today: number, goal: number, sound: boolean) {
@@ -7,6 +7,7 @@ export function useGoalCelebration(today: number, goal: number, sound: boolean) 
   const [show, setShow] = useState(false)
   useEffect(() => {
     if (prev.current !== null && prev.current < goal && today >= goal) {
+      if (sound) holdForFanfare(350) // 次の文の読み上げは、鳴り終わってから
       window.setTimeout(() => goalFeedback(sound), 350)
       setShow(true)
       const t = window.setTimeout(() => setShow(false), 3500)

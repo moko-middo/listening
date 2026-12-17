@@ -89,6 +89,22 @@ const out = () => (audio(), master!)
 
 const vibrate = (pattern: number | number[]) => navigator.vibrate?.(pattern)
 
+/** ファンファーレが鳴り終わる時刻（それまで読み上げを待つ） */
+let quietAt = 0
+/** ファンファーレを鳴らす予定を入れる（delay ミリ秒後に鳴り始め、約 3 秒鳴る） */
+export function holdForFanfare(delay: number) {
+  quietAt = Math.max(quietAt, Date.now() + delay + 3000)
+}
+/** ファンファーレが鳴っていなければすぐ、鳴っていれば鳴り終わってから fn を呼ぶ。取り消す関数を返す */
+export function whenQuiet(fn: () => void): () => void {
+  let timer = 0
+  // 同じ画面の更新で目標に届いたときの予定が入るのを待ってから見る
+  timer = window.setTimeout(() => {
+    timer = window.setTimeout(fn, Math.max(0, quietAt - Date.now()))
+  }, 0)
+  return () => window.clearTimeout(timer)
+}
+
 /** 今日の目標達成 */
 export function goalFeedback(sound: boolean) {
   vibrate([80, 60, 80, 60, 160])
