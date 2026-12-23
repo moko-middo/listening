@@ -16,14 +16,14 @@ import {
   type Reason,
   type WordMemo,
 } from '../lib/listening'
-import { cachedExplain, EXPLAINS, getExplain, type Explain } from '../lib/explains'
+import { cachedExplain, EXPLAINED, EXPLAINS, getExplain, type Explain } from '../lib/explains'
 import { speak, stopSpeaking } from '../lib/speech'
 import { whenQuiet } from '../lib/celebrate'
 import { scheduleSync, WORDS } from '../lib/sync'
 
 /** 苦手ドリル（何で引っかかったかで分ける） */
 const WEAKS: { id: Reason; label: string; note: string }[] = [
-  { id: 'memorize', label: '📕 覚える苦手', note: '同じ文で意味と音を覚えます。卒業したら、タップした単語が翌日から毎朝のドリルに出てきます。' },
+  { id: 'memorize', label: '📕 覚える苦手', note: '文字を見ると、タップした単語の意味・使い方・イメージを Gemini が説明します。同じ文で意味と音を覚えます。卒業したら、タップした単語が翌日から毎朝のドリルに出てきます。' },
   { id: 'confuse', label: '🔀 まぎらわしい苦手', note: '似た単語とまちがえた文です。同じ文を聞いて、正しい語で浮かぶようにします。' },
   { id: 'habit', label: '🔁 慣れる苦手', note: '同じ文を何度も聞いて、耳を慣らします。' },
   { id: 'pron', label: '🗣 発音苦手', note: 'イギリス特有の発音で聞き取れなかった文です。同じ文を聞いて、その音に耳を慣らします。' },
@@ -217,7 +217,7 @@ export function Listen({ logs, setLogs }: { logs: ListenLog[]; setLogs: (f: (pre
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [current?.id, explains],
   )
-  const needExplain = weakGroup === 'learn' && phase !== 'listen' && !!current && !current.prev?.explain && !cached
+  const needExplain = !!weakGroup && EXPLAINED.includes(weakGroup) && phase !== 'listen' && !!current && !current.prev?.explain && !cached
   const askExplain = async () => {
     if (!current) return
     const id = current.id
@@ -227,7 +227,7 @@ export function Listen({ logs, setLogs }: { logs: ListenLog[]; setLogs: (f: (pre
     const tick = window.setInterval(() => setWaited(Math.floor((Date.now() - t0) / 1000)), 1000)
     try {
       // 裏で書いている最中なら、それを待つ（二重に頼まない）
-      const text = await getExplain({ id, text: current.text, ja: current.ja, words: current.prev?.words ?? [] })
+      const text = await getExplain({ id, text: current.text, ja: current.ja, words: current.prev?.words ?? [], kind: weakGroup === 'memorize' ? 'memorize' : 'learn' })
       if (currentId.current !== id) return
       setExplainText(text)
       setExplainState('idle')
@@ -401,7 +401,7 @@ export function Listen({ logs, setLogs }: { logs: ListenLog[]; setLogs: (f: (pre
                     ))}
                   </details>
                   {pickMode === 'memorize' && (
-                    <p className="listen-pick-note">📕 知らなかった単語を上の英文でタップ（続けて選ぶと 1 つの表現になります。単語メモに入ります）</p>
+                    <p className="listen-pick-note">📕 知らなかった単語を上の英文でタップ（続けて選ぶと 1 つの表現になります。単語メモに入り、「📕 覚える苦手」で復習するときに Gemini が説明します）</p>
                   )}
                   {pickMode === 'confuse' && <p className="listen-pick-note">🔀 似た単語とまちがえた語を上の英文でタップ（いくつでも。単語メモには入りません）</p>}
                   {pickMode === 'habit' && <p className="listen-pick-note">🔁 引っかかったところを上の英文でタップ（なくてもOK。単語メモには入りません）</p>}
