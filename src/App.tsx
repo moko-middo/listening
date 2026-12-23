@@ -23,7 +23,7 @@ export default function App() {
   const [tab, setTab] = useState<Tab>('listen')
   const [logs, setLogs] = useLocalStorage<ListenLog[]>(LOGS, [])
   const days = useMemo(() => earnings(logs), [logs])
-  // 📕 覚える苦手 に入った文の単語の説明を、裏で先に書いておく（苦手ドリルで待たないように）
+  // 🇬🇧 知る苦手 に入った文の説明を、裏で先に書いておく（苦手ドリルで待たないように）
   useEffect(() => {
     void prefetchExplains(logs)
   }, [logs])

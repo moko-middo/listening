@@ -5,16 +5,15 @@ import type { Problem } from '../types'
  * - level（どこまで届いたか）: sound 音 → gist 大意 → detail 詳細 → image 映像（＝完璧）
  * - reasons（何で引っかかったか、一番大きいもの 1 つ）: あとで何をすればなおるかで分ける
  *   memorize 📕 覚える（単語アプリで） / confuse 🔀 まぎらわしい（似た単語とまちがえた） / habit 🔁 慣れる（同じ文を聞き直す）
- *   pron 🗣 発音（イギリス特有の発音）
- *   以前の 🇬🇧 知る（learn）は 📕 覚える にまとめた（覚える苦手で Gemini が単語を説明する）
+ *   pron 🗣 発音（イギリス特有の発音） / learn 🇬🇧 知る（Gemini の説明を読む）
  *   🔀 と 🗣 は、ここでは仕分けて記録するだけ（学ぶのは別のアプリで）
  *   以前の版の理由（unknown / slow / phrase / sound / thing / culture）は groupOf で読み替える
  * - replays: 文字を見る前に「もう一度聞く」を押した回数
- * 映像まで届いて、聞き返しが 0 回なら卒業。そうでない文は、理由ごとの苦手ドリル（📕 覚える・🔀 まぎらわしい・🔁 慣れる・🗣 発音）に入る。
+ * 映像まで届いて、聞き返しが 0 回なら卒業。そうでない文は、理由ごとの苦手ドリル（📕 覚える・🔁 慣れる・🇬🇧 知る）に入る。
  * 文の中身も記録に残すので、ドリルのファイルが消えても復習できる
  */
 export type Level = 'sound' | 'gist' | 'detail' | 'image'
-export type Reason = 'memorize' | 'confuse' | 'habit' | 'pron'
+export type Reason = 'memorize' | 'confuse' | 'habit' | 'pron' | 'learn'
 /** 以前の版の判定（読み込みのためだけに残す） */
 type OldResult = 'ok' | 'guess' | 'slow' | 'unknown' | 'sound'
 
@@ -29,7 +28,7 @@ export interface ListenLog {
   words?: string[]
   /** 以前の版：ピンと来なかった言い回し（cough … clear up） */
   phrase?: string
-  /** 📕 覚える（以前は 🇬🇧 知る）で Gemini に書いてもらった説明 */
+  /** 🇬🇧 知る で Gemini に書いてもらった説明 */
   explain?: string
   /** 以前の版の判定 */
   result?: OldResult
@@ -48,9 +47,9 @@ export const REASONS: { id: Reason; label: string; short: string; detail: string
   {
     id: 'memorize',
     label: '📕 覚える',
-    short: '知らない単語・意味やイメージが浮かばない単語',
+    short: '見たことも聞いたこともない単語',
     detail:
-      '知らない単語や、意味は知っていてもモノや場面のイメージが浮かばない単語です。上の英文でタップしておくと、「📕 覚える苦手」で文字を見たときに、Gemini が意味・使い方・イメージ（イギリスでの様子も）を説明します。読んでからもう一度聞いて、意味と音をセットで覚えます。何周目でも、その回で ▶ を1回聞いただけで 🎬 映像まで浮かべば卒業。タップした単語は、その翌日から毎朝のドリルに新しい文で出てきます（くわしくは分析タブの単語のルール）。',
+      '知らない単語は、覚えるしかありません。まず「📕 覚える苦手」で同じ文を聞いて、意味と音をセットで覚えます。何周目でも、その回で ▶ を1回聞いただけで 🎬 映像まで浮かべば卒業。タップした単語は、その翌日から毎朝のドリルに新しい文で出てきます（くわしくは分析タブの単語のルール）。',
   },
   {
     id: 'confuse',
@@ -73,13 +72,20 @@ export const REASONS: { id: Reason; label: string; short: string; detail: string
     detail:
       'bus の u、water の t、語尾の r を言わない など、イギリス英語ならではの発音で、知っている語が聞き取れなかった状態です。聞き取れなかった語をタップしておくと記録に残ります（単語メモには入りません）。発音の理屈は、あとで別のアプリで学びます。この文は「🗣 発音苦手」に入り、同じ文を聞き直します。',
   },
+  {
+    id: 'learn',
+    label: '🇬🇧 知る',
+    short: 'モノや文化のイメージがない',
+    detail:
+      '言葉ではなく、背景を知らないのが原因です。イメージが浮かばなかった語をタップしておくと（いくつでも）、「🇬🇧 知る苦手」で復習するときに、Gemini がイギリスでの様子や日本との違いを説明します。読んでからもう一度聞きましょう。説明は記録に残ります。',
+  },
 ]
 
 /** 以前の版の理由も含めて、どれに当たるか */
 export function groupOf(r: string): Reason {
   if (r === 'memorize' || r === 'unknown') return 'memorize'
   if (r === 'confuse' || r === 'pron') return r
-  if (r === 'learn' || r === 'thing' || r === 'culture') return 'memorize' // 以前の 🇬🇧 知る
+  if (r === 'learn' || r === 'thing' || r === 'culture') return 'learn'
   return 'habit'
 }
 export const groupsOf = (l: ListenLog): Reason[] => [...new Set((l.reasons ?? []).map(groupOf))]

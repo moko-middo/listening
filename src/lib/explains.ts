@@ -3,8 +3,8 @@ import { explain } from './gemini'
 import { graduated, groupsOf, latest, type ListenLog } from './listening'
 
 /**
- * 📕 覚える の単語の説明を、先に裏で書いておく。
- * 文が「📕 覚える苦手」に入ったとき（記録したとき・アプリを開いたとき）に Gemini に頼み、ここに保存する。
+ * 🇬🇧 知る の説明を、先に裏で書いておく。
+ * 文が「🇬🇧 知る苦手」に入ったとき（記録したとき・アプリを開いたとき）に Gemini に頼み、ここに保存する。
  * 苦手ドリルで文字を見たときは、ここにあればすぐ出す（待たない）。同期するので、ほかの端末でも使える。
  */
 export const EXPLAINS = 'listening.explains'
@@ -76,10 +76,10 @@ export function getExplain(t: Target): Promise<string> {
   return p
 }
 
-/** 📕 覚える苦手 に入っていて、まだ説明がない文 */
+/** 🇬🇧 知る苦手 に入っていて、まだ説明がない文 */
 export function needingExplain(logs: ListenLog[]): Target[] {
   return [...latest(logs).values()]
-    .filter((l) => !graduated(l) && (groupsOf(l)[0] ?? 'habit') === 'memorize' && !l.explain)
+    .filter((l) => !graduated(l) && (groupsOf(l)[0] ?? 'habit') === 'learn' && !l.explain)
     .map((l) => ({ id: l.problemId, text: l.text, ja: l.ja, words: l.words ?? [] }))
     .filter((t) => !cachedExplain(t.id, t.words) && !failed.has(`${t.id}|${sig(t.words)}`))
 }

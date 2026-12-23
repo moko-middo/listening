@@ -23,10 +23,11 @@ import { scheduleSync, WORDS } from '../lib/sync'
 
 /** 苦手ドリル（何で引っかかったかで分ける） */
 const WEAKS: { id: Reason; label: string; note: string }[] = [
-  { id: 'memorize', label: '📕 覚える苦手', note: '文字を見ると、タップした単語の意味・使い方・イメージを Gemini が説明します。読んでから聞いて、意味と音をセットで覚えます。卒業したら、タップした単語が翌日から毎朝のドリルに出てきます。' },
+  { id: 'memorize', label: '📕 覚える苦手', note: '同じ文で意味と音を覚えます。卒業したら、タップした単語が翌日から毎朝のドリルに出てきます。' },
   { id: 'confuse', label: '🔀 まぎらわしい苦手', note: '似た単語とまちがえた文です。同じ文を聞いて、正しい語で浮かぶようにします。' },
   { id: 'habit', label: '🔁 慣れる苦手', note: '同じ文を何度も聞いて、耳を慣らします。' },
   { id: 'pron', label: '🗣 発音苦手', note: 'イギリス特有の発音で聞き取れなかった文です。同じ文を聞いて、その音に耳を慣らします。' },
+  { id: 'learn', label: '🇬🇧 知る苦手', note: '文字を見ると、引っかかった語の背景を Gemini が説明します。読んでからもう一度聞きましょう。' },
 ]
 /** 苦手の文がどれに入るか（理由を選ばなかった文は 🔁 慣れる） */
 const weakGroupOf = (l: ListenLog): Reason => groupsOf(l)[0] ?? 'habit'
@@ -80,7 +81,7 @@ export function Listen({ logs, setLogs }: { logs: ListenLog[]; setLogs: (f: (pre
   const cancelAuto = useRef<() => void>(() => {})
   const [heard, setHeard] = useState(false) // この文をもう聞いたか（最初の 1 回は聞き返しに数えない）
   const [count, setCount] = useState(0) // 何文目か（同じ文がもう一度出たときも読み上げ直すため）
-  // 📕 覚える の単語の説明
+  // 🇬🇧 知る の説明
   const [explainText, setExplainText] = useState('')
   // 裏で先に書いておいた説明（書けたら読み直される）
   const [explains] = useLocalStorage<Explain[]>(EXPLAINS, [])
@@ -208,7 +209,7 @@ export function Listen({ logs, setLogs }: { logs: ListenLog[]; setLogs: (f: (pre
     setPicks(new Set())
   }
 
-  // 📕 覚える苦手: 文字を見たら、前に選んだ単語を Gemini が勝手に説明する（前に説明があればそれを出す）
+  // 🇬🇧 知る苦手: 文字を見たら、前に選んだ語の背景を Gemini が勝手に説明する（前に説明があればそれを出す）
   const currentId = useRef('')
   currentId.current = current?.id ?? ''
   const cached = useMemo(
@@ -216,7 +217,7 @@ export function Listen({ logs, setLogs }: { logs: ListenLog[]; setLogs: (f: (pre
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [current?.id, explains],
   )
-  const needExplain = weakGroup === 'memorize' && phase !== 'listen' && !!current && !current.prev?.explain && !cached
+  const needExplain = weakGroup === 'learn' && phase !== 'listen' && !!current && !current.prev?.explain && !cached
   const askExplain = async () => {
     if (!current) return
     const id = current.id
@@ -400,11 +401,14 @@ export function Listen({ logs, setLogs }: { logs: ListenLog[]; setLogs: (f: (pre
                     ))}
                   </details>
                   {pickMode === 'memorize' && (
-                    <p className="listen-pick-note">📕 知らなかった・イメージが浮かばなかった単語を上の英文でタップ（続けて選ぶと 1 つの表現になります。単語メモに入り、覚える苦手で Gemini が説明します）</p>
+                    <p className="listen-pick-note">📕 知らなかった単語を上の英文でタップ（続けて選ぶと 1 つの表現になります。単語メモに入ります）</p>
                   )}
                   {pickMode === 'confuse' && <p className="listen-pick-note">🔀 似た単語とまちがえた語を上の英文でタップ（いくつでも。単語メモには入りません）</p>}
                   {pickMode === 'habit' && <p className="listen-pick-note">🔁 引っかかったところを上の英文でタップ（なくてもOK。単語メモには入りません）</p>}
                   {pickMode === 'pron' && <p className="listen-pick-note">🗣 発音で聞き取れなかった語を上の英文でタップ（いくつでも。単語メモには入りません）</p>}
+                  {pickMode === 'learn' && (
+                    <p className="listen-pick-note">🇬🇧 イメージが浮かばなかった語を上の英文でタップ（いくつでも）。「🇬🇧 知る苦手」で復習するときに Gemini が説明します</p>
+                  )}
                   <div className="judge">
                     <button className="primary-btn" onClick={() => record(level!)}>
                       記録して次へ{memoCount(reasons, picks) ? `（単語メモに${memoCount(reasons, picks)}つ）` : ''}
