@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { callGemini, ownGeminiKey, setGeminiKey, sharedGeminiKey } from '../lib/gemini'
 
-/** 設定タブの「Gemini のキー」欄（🇬🇧 知る の説明に使う） */
+/** 設定タブの「Gemini のキー」欄（📕 覚える の単語の説明に使う） */
 export function GeminiSettings() {
   const [own, setOwn] = useState(ownGeminiKey)
   const [input, setInput] = useState('')
@@ -28,7 +28,7 @@ export function GeminiSettings() {
   return (
     <div className="sync">
       <h3 className="section-title">Gemini のキー</h3>
-      <p className="muted small">「🇬🇧 知る」を選んだときに、背景の説明を書いてもらうのに使います。</p>
+      <p className="muted small">「📕 覚える苦手」で、単語の意味・使い方・イメージを説明してもらうのに使います。</p>
       {own ? (
         <p className="sync-status ok">🔑 このアプリ用のキーを使っています</p>
       ) : shared ? (
