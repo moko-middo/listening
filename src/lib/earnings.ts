@@ -13,7 +13,10 @@ export const EARN = {
   /** 聞き取り苦手の文を卒業した（上乗せ） */
   graduate: 20,
 }
-export const GOAL = 10
+export const GOAL = 20
+/** 目標を 10 文から 20 文にした日。これより前の日は、もとの 10 文で数える（前の日のお金が変わらないように） */
+const GOAL_FROM = '2026-12-25'
+export const goalOn = (date: string) => (date < GOAL_FROM ? 10 : GOAL)
 
 export interface Line {
   label: string
@@ -54,7 +57,7 @@ export function earnings(logs: ListenLog[]): DayEarning[] {
     .map(([date, d]) => {
       const lines: Line[] = [{ label: `聞いた ${d.count}文`, amount: d.count * EARN.sentence }]
       if (d.image) lines.push({ label: `🎬 映像まで ${d.image}文`, amount: d.image * EARN.image })
-      if (d.count >= GOAL) lines.push({ label: '今日の目標達成', amount: EARN.goal })
+      if (d.count >= goalOn(date)) lines.push({ label: '今日の目標達成', amount: EARN.goal })
       if (d.grad) lines.push({ label: `🎓 苦手を卒業 ${d.grad}文`, amount: d.grad * EARN.graduate })
       return { date, count: d.count, lines, total: lines.reduce((s, x) => s + x.amount, 0) }
     })
@@ -96,11 +99,11 @@ export function daily(logs: ListenLog[], now = new Date()): Daily {
   }
   const todayKey = localDate(now)
   const today = counts.get(todayKey) ?? 0
-  const doneToday = today >= GOAL
+  const doneToday = today >= goalOn(todayKey)
   let streak = 0
   const d = new Date(now)
   if (!doneToday) d.setDate(d.getDate() - 1)
-  while ((counts.get(localDate(d)) ?? 0) >= GOAL) {
+  while ((counts.get(localDate(d)) ?? 0) >= goalOn(localDate(d))) {
     streak++
     d.setDate(d.getDate() - 1)
   }
