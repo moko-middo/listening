@@ -7,12 +7,16 @@ export const EARN = {
   /** 1 文聞いて記録するごと */
   sentence: 5,
   /** 🎬 映像まで届いた文（上乗せ） */
-  image: 10,
+  image: 5,
   /** 1 日 GOAL 文聞いた */
   goal: 50,
   /** 聞き取り苦手の文を卒業した（上乗せ） */
-  graduate: 20,
+  graduate: 10,
 }
+/** 🎬 と卒業を半分にした日（話す練習のごほうびを上げた分）。これより前の日は、もとの金額で数える */
+const HALF_FROM = '2026-12-31'
+const imageOn = (date: string) => (date < HALF_FROM ? 10 : EARN.image)
+const graduateOn = (date: string) => (date < HALF_FROM ? 20 : EARN.graduate)
 export const GOAL = 20
 /** 目標を 10 文から 20 文にした日。これより前の日は、もとの 10 文で数える（前の日のお金が変わらないように） */
 const GOAL_FROM = '2026-12-25'
@@ -56,9 +60,9 @@ export function earnings(logs: ListenLog[]): DayEarning[] {
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([date, d]) => {
       const lines: Line[] = [{ label: `聞いた ${d.count}文`, amount: d.count * EARN.sentence }]
-      if (d.image) lines.push({ label: `🎬 映像まで ${d.image}文`, amount: d.image * EARN.image })
+      if (d.image) lines.push({ label: `🎬 映像まで ${d.image}文`, amount: d.image * imageOn(date) })
       if (d.count >= goalOn(date)) lines.push({ label: '今日の目標達成', amount: EARN.goal })
-      if (d.grad) lines.push({ label: `🎓 苦手を卒業 ${d.grad}文`, amount: d.grad * EARN.graduate })
+      if (d.grad) lines.push({ label: `🎓 苦手を卒業 ${d.grad}文`, amount: d.grad * graduateOn(date) })
       return { date, count: d.count, lines, total: lines.reduce((s, x) => s + x.amount, 0) }
     })
 }
