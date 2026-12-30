@@ -32,7 +32,7 @@ export function GeminiSettings() {
       {own ? (
         <p className="sync-status ok">🔑 このアプリ用のキーを使っています</p>
       ) : shared ? (
-        <p className="sync-status ok">🔑 スピーキング練習で入れたキーを使っています</p>
+        <p className="sync-status ok">🔑 英独話ドリルで入れたキーを使っています</p>
       ) : (
         <p className="sync-status ng">まだキーがありません</p>
       )}

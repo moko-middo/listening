@@ -1,4 +1,4 @@
-# 聞き取りドリル
+# 英聴解ドリル
 
 https://moko-middo.github.io/listening/
 

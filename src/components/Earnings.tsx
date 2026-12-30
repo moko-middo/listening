@@ -20,7 +20,7 @@ export function Earnings({ days, onBack }: { days: DayEarning[]; onBack: () => v
     <section className="rewards">
       <button className="back-link" onClick={onBack}>← もどる</button>
       <div className="balance-card">
-        <span className="muted small">聞き取りドリルでこれまでにかせいだ</span>
+        <span className="muted small">英聴解ドリルでこれまでにかせいだ</span>
         <strong>💰 {yen(earned)}</strong>
         <a className="small" href={WALLET_URL}>
           使い道は、お財布アプリで →

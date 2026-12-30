@@ -1,5 +1,5 @@
 // Gemini に短い説明を書いてもらう（🇬🇧 知る のとき）
-// キーはこのブラウザの中にだけ保存する。スピーキング練習（同じサイト）でキーを入れていれば、それを使う
+// キーはこのブラウザの中にだけ保存する。英独話ドリル（同じサイト）でキーを入れていれば、それを使う
 
 const MODELS = ['gemini-flash-latest', 'gemini-flash-lite-latest']
 const KEY = 'listening.geminiKey'
@@ -14,7 +14,7 @@ const read = (k: string): string => {
   }
 }
 
-/** 自分のキー → スピーキング練習のキーの順 */
+/** 自分のキー → 英独話ドリルのキーの順 */
 export const getGeminiKey = () => read(KEY) || read(SPEAKING_KEY)
 export const ownGeminiKey = () => read(KEY)
 export const sharedGeminiKey = () => read(SPEAKING_KEY)
